@@ -1,4 +1,4 @@
-// Build-time geometry pipeline for Mental Map.
+// Build-time geometry pipeline for Doodle Atlas.
 //
 // Input:  Natural Earth 1:50m countries (world-atlas@2, ISC) and US Census
 //         state boundaries (us-atlas@3, ISC). Natural Earth is public domain.

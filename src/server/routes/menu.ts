@@ -26,7 +26,7 @@ menu.post('/post-day', async (c) =>
     showForm: {
       name: 'postDayForm',
       form: {
-        title: 'Post a Mental Map plate',
+        title: 'Post a Doodle Atlas plate',
         acceptLabel: 'Post it',
         fields: [{ type: 'string', name: 'day', label: 'Day (YYYY-MM-DD, UTC)', required: true }],
       },

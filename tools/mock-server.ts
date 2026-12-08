@@ -143,7 +143,7 @@ http
       if (mine) entries.push({ day, id: p.id, name: p.shape.name, score: mine.s / 10, drawing: mine.d, answer: pack(shapes[p.id].parts), mode: p.mode });
       return json(res, { type: 'atlas', entries, me });
     }
-    if (url === '/api/comment-preview') return json(res, { line: `🗺️ I drew ${p.shape.name} from memory: **${mine ? mine.s / 10 : 0}%**. (Mental Map #${p.number})` });
+    if (url === '/api/comment-preview') return json(res, { line: `🗺️ I drew ${p.shape.name} from memory: **${mine ? mine.s / 10 : 0}%**. (Doodle Atlas #${p.number})` });
     if (url.startsWith('/api/')) {
       await body(req);
       return json(res, { ok: true });

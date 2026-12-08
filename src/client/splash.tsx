@@ -28,7 +28,7 @@ const Splash = () => {
   return (
     <main className="card">
       <header className="masthead">
-        <span className="brand">Mental Map</span>
+        <span className="brand">Doodle Atlas</span>
         <span className="plate">
           No. {p.number} · {prettyDay(p.day)}
         </span>

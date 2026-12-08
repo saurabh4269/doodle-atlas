@@ -1,4 +1,4 @@
-// Canvas drawing for Mental Map: pencil, ink, hatching, watercolour.
+// Canvas drawing for Doodle Atlas: pencil, ink, hatching, watercolour.
 import {
   alignTo,
   bounds,

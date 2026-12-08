@@ -1,4 +1,4 @@
-# Mental Map — design
+# Doodle Atlas — design (internal code name: Mental Map)
 
 > Draw today's place from memory. Then see what Reddit, all together, thinks it looks like.
 
@@ -6,7 +6,7 @@ This document is the build contract. `specs/mental-map.md` is the floor.
 
 ## 0. The feeling we are after
 
-You know roughly what Italy looks like, until someone hands you a pencil. Then the boot gets fat, the heel goes missing and Sicily ends up in Greece. Mental Map turns that gap into a daily ritual. It takes 40 seconds to play and the payoff comes twice: first the private sting of seeing your line against the real coast, then the public relief of seeing that thousands of strangers drew the same fat boot. The crowd composite (everyone's drawings layered as one watercolour wash, with an inked "Reddit's Italy" consensus outline) is the hook. Nobody else can show it to you, and it is different every day.
+You know roughly what Italy looks like, until someone hands you a pencil. Then the boot gets fat, the heel goes missing and Sicily ends up in Greece. Doodle Atlas turns that gap into a daily ritual. It takes 40 seconds to play and the payoff comes twice: first the private sting of seeing your line against the real coast, then the public relief of seeing that thousands of strangers drew the same fat boot. The crowd composite (everyone's drawings layered as one watercolour wash, with an inked "Reddit's Italy" consensus outline) is the hook. Nobody else can show it to you, and it is different every day.
 
 ## 1. Art direction: "the surveyor's notebook"
 
@@ -65,7 +65,7 @@ Swipe/scroll cards (mini sheets: red drawing over a faint true outline, u/name, 
 - **Hall of Shame:** the lowest scores (≥ 3%, to keep blank scribbles out) ranked by 😂 votes.
 Each card has 🎯 and 😂 reactions (one per player per drawing), ⚑ Report, and for moderators **Remove**. A drawing with 3 reports hides itself pending mod review.
 
-### Your Mental Map (retention)
+### Your Doodle Atlas (retention)
 A parchment world with a graticule and a compass, and **only your doodles**, each placed where the place really is, scaled to its true size (with a minimum so Switzerland is visible), and tinted by score (gilt ≥ 80, sepia 50–79, faded red < 50). Tap one to see the date and score. The header reads "You've drawn 14 places · average 63% · 5-day streak". On day one it is one lonely Italy on an empty world, with the line "Your map grows by one place a day." That is the reason to come back.
 
 ### Yesterday panel

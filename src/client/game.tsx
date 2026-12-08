@@ -199,7 +199,7 @@ const App = () => {
   return (
     <main className="page">
       <header className="masthead">
-        <span className="brand">Mental Map</span>
+        <span className="brand">Doodle Atlas</span>
         <span className="plate">
           No. {init.number} · {prettyDay(init.day)}
           {!init.isToday && <em> · archive</em>}

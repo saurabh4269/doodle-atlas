@@ -392,7 +392,7 @@ export const AtlasPanel = ({ init, px, onClose }: { init: InitResponse; px: numb
 
   const me = data?.me;
   return (
-    <Panel title={<>Your <em>mental map</em></>} onClose={onClose}>
+    <Panel title={<>Your <em>doodle atlas</em></>} onClose={onClose}>
       {!init.username ? (
         <p className="muted center-text">
           <button className="link" onClick={() => showLoginPrompt()}>Log in</button> to keep a map of everything you've drawn.

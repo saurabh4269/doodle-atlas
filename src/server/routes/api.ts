@@ -322,7 +322,7 @@ api.get('/atlas', async (c) => {
 const commentText = (day: string, score: number, percentile: number | null, players: number) => {
   const p = puzzleFor(day);
   const beat = percentile !== null && players > 1 ? `, better than ${percentile}% of ${players} players` : '';
-  return `🗺️ I drew ${p.shape.name} from memory: **${score}%**${beat}. (Mental Map #${p.number})`;
+  return `🗺️ I drew ${p.shape.name} from memory: **${Math.round(score)}%**${beat}. (Doodle Atlas #${p.number})`;
 };
 
 // Posts on the player's behalf, only after they tapped "Comment my score" and confirmed the

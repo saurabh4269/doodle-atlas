@@ -5,7 +5,7 @@ import { prettyDay, puzzleFor, todayKey, MODE_LABEL } from '../../shared/day';
 export const createPost = async (day: string = todayKey()) => {
   const p = puzzleFor(day);
   const post = await reddit.submitCustomPost({
-    title: `Mental Map #${p.number} (${prettyDay(day)}): draw ${p.shape.name} from memory`,
+    title: `Doodle Atlas #${p.number} (${prettyDay(day)}): draw ${p.shape.name} from memory`,
     entry: 'default',
     postData: { day },
   });
