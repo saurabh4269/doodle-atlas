@@ -1,7 +1,8 @@
 async (page) => {
 // LOCAL ONLY: play once in the mock, check the submitted per-point timing, then screenshot "Watch Reddit draw".
 const ts = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13).replace('T', '-');
-const dir = '/Users/saurabh/.t3/projects/reddit-game-of-day/games/mental-map/.preview/';
+// Output folder. Relative paths resolve against the Playwright MCP workspace root; set globalThis.__previewDir in an earlier browser_run_code call to override.
+const dir = globalThis.__previewDir ?? '.preview/';
 const p = await (await page.context().browser().newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
 let body = null;
 p.on('request', (r) => { if (r.url().includes('/api/submit')) body = r.postDataJSON(); });

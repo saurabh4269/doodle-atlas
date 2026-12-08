@@ -1,6 +1,7 @@
 async (page) => {
 const ts = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13).replace('T', '-');
-const dir = '/Users/saurabh/.t3/projects/reddit-game-of-day/games/mental-map/.preview/';
+// Output folder. Relative paths resolve against the Playwright MCP workspace root; set globalThis.__previewDir in an earlier browser_run_code call to override.
+const dir = globalThis.__previewDir ?? '.preview/';
 const b = page.context().browser();
 const p = await (await b.newContext({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 2 })).newPage();
 let n = 0;
