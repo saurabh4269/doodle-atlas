@@ -6,9 +6,10 @@ A daily Devvit game for Reddit's Game of the Day hackathon. Each day there is on
 
 - App: `doodle-atlas`
 - App listing: https://developers.reddit.com/apps/doodle-atlas
-- Subreddit: https://www.reddit.com/r/doodle_atlas_dev/
-- Demo post (today, #2 Italy): https://www.reddit.com/r/doodle_atlas_dev/comments/1yfn14l/
-- Earlier day (#1 France): https://www.reddit.com/r/doodle_atlas_dev/comments/1yfnxd2/
+- Subreddit (public demo): https://www.reddit.com/r/DoodleAtlas/
+- Demo post (today, #2 Italy, pinned): https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/
+- Earlier day (#1 France): https://www.reddit.com/r/DoodleAtlas/comments/1yg0s83/
+- Development subreddit: https://www.reddit.com/r/doodle_atlas_dev/
 
 ![Feed card on Reddit](media/1-feed-card-desktop.png)
 
@@ -98,7 +99,7 @@ npm run deploy                   # type-check, lint, upload
 
 ## AI assistance disclosure
 
-This project was built during the hackathon with an AI coding assistant (Claude, by Anthropic) working under the direction of the team. The assistant wrote most of the code, the design document and these docs; the team set the concept, reviewed the work and made the decisions. No AI runs inside the app. The one theme illustration (the cut-paper coast scene on the feed card, `src/client/assets/cut-paper.webp`) was generated with an image model; the UI is hand-built in code (canvas/SVG/CSS), and every outline is Natural Earth data.
+This project was built during the hackathon with an AI coding assistant (Claude, by Anthropic) working under the direction of the team. The assistant wrote most of the code, the design document and these docs; the team set the concept, reviewed the work and made the decisions. No AI runs inside the app. Image-model art (FLUX.2-pro): the cut-paper coast scene on the feed card (`src/client/assets/cut-paper.webp`), the pencil mascot sticker (`assets/mascot.webp`) and the collectible country-card paintings (`assets/cards/*.webp`; prompts in the project's `explore/flux-round6/NOTES.md`). The score and plate number on each card are drawn in code from real data, covering the painted placeholder slots; the UI is hand-built in code (canvas/SVG/CSS), and every outline is Natural Earth data.
 
 ## Licences
 

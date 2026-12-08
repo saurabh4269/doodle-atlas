@@ -345,7 +345,7 @@ export const ResultView = (p: ResultProps) => {
         <button className="hub-row" onClick={result.saved ? p.onAtlas : () => showLoginPrompt()}>
           <span>
             <b>Your atlas</b>
-            <small>{me ? `${me.played} plate${me.played === 1 ? '' : 's'} · ${me.streak}-day streak` : 'Sign in to start collecting plates'}</small>
+            <small>{me ? `${me.played} card${me.played === 1 ? '' : 's'} · ${me.streak}-day streak` : 'Sign in to start collecting cards'}</small>
           </span>
           <Arrow />
         </button>
@@ -368,7 +368,7 @@ export const ResultView = (p: ResultProps) => {
           </button>
         )}
       </nav>
-      {me && me.played > me.streak && <p className="small muted">Streaks count plates drawn on their own day; archive plates add to your atlas.</p>}
+      {me && me.played > me.streak && <p className="small muted">Streaks count days drawn on the day; archive days still earn a card.</p>}
       <p className="small muted">
         Tomorrow · No. {next.number}: {tomorrowClue(next.shape)}
       </p>

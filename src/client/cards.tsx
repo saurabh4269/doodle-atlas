@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { AtlasEntry } from '../shared/api';
-import { plateNumber } from '../shared/day';
+import { accentVars, plateNumber } from '../shared/day';
 import { PlatePiece } from './Panels';
 import mascot from './assets/mascot.webp';
 
@@ -23,7 +23,7 @@ export const CountryCard = ({ e, w, score = true, lift = false }: { e: AtlasEntr
   const art = cardArt(e.id);
   const number = plateNumber(e.day);
   return (
-    <figure className={`country-card${art ? ' has-art' : ''}${lift ? ' lift' : ''}`} style={{ width: w, fontSize: w / 16 }} aria-label={`${e.name} card, No. ${number}${score ? `, ${pct(e.score)}` : ''}`}>
+    <figure className={`country-card${art ? ' has-art' : ''}${lift ? ' lift' : ''}`} style={{ ...accentVars(e.day), width: w, fontSize: w / 16 } as CSSProperties} aria-label={`${e.name} card, No. ${number}${score ? `, ${pct(e.score)}` : ''}`}>
       {art ? (
         <img src={art} alt="" draggable={false} />
       ) : (

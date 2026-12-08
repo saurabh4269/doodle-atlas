@@ -5,9 +5,10 @@
 ## Links
 
 - App listing: https://developers.reddit.com/apps/doodle-atlas
-- Subreddit: https://www.reddit.com/r/doodle_atlas_dev/
-- Demo post (Doodle Atlas #2, Italy, Tue 8 Dec): https://www.reddit.com/r/doodle_atlas_dev/comments/1yfn14l/
-- Earlier day (Doodle Atlas #1, France, Mon 7 Dec): https://www.reddit.com/r/doodle_atlas_dev/comments/1yfnxd2/
+- Subreddit (public demo): https://www.reddit.com/r/DoodleAtlas/
+- Demo post (today, #2 Italy, pinned): https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/
+- Earlier day (#1 France): https://www.reddit.com/r/DoodleAtlas/comments/1yg0s83/
+- Development subreddit: https://www.reddit.com/r/doodle_atlas_dev/
 - New posts appear daily at 00:01 UTC (scheduler), so the newest post in the subreddit is always today's place.
 
 ## Screenshots (real Reddit, Safari)
@@ -45,7 +46,7 @@ The feed card changes every day and teases yesterday's crowd map ("Yesterday, 52
 - **Geometry pipeline (build time):** Natural Earth 1:50m (public domain) via world-atlas / us-atlas → Web Mercator projection → per-shape framing → Douglas–Peucker simplification → antimeridian unwrapping → neighbour clipping and enclave removal → a compact server-only JSON. The client never receives an outline before submitting.
 - **Scoring:** both shapes are rasterised at 128×128 and compared by intersection over union, after normalising centroid and area in the blank-page modes. Only the first submission counts (a race-safe `hSetNX`); the rest is practice.
 - **Crowd composite:** a client-side density field over up to 400 drawings, painted in five petrol-blue bands, with a marching-squares consensus contour.
-- **Craft:** a hand-built "Cut-Paper Coast" identity: Fraunces and DM Sans (self-hosted), flat paper stock with square corners, a CSS/SVG cut-paper lift reveal, a 7-colour daily accent rotation, a ghost-pencil first-run demo, optional synthesised sound (off by default), reduced-motion support and mobile-native touch handling. One theme illustration on the feed card was generated with an image model; the rest of the UI is hand-built.
+- **Craft:** a hand-built "Cut-Paper Coast" identity: Fraunces and DM Sans (self-hosted), flat paper stock with square corners, a CSS/SVG cut-paper lift reveal, a 7-colour daily accent rotation, a ghost-pencil first-run demo, optional synthesised sound (off by default), reduced-motion support and mobile-native touch handling. Image-model art: the feed-card coast scene, the pencil mascot sticker and the collectible country-card paintings (FLUX.2-pro). Every number on a card (score, plate number) is rendered in code from real data; the rest of the UI is hand-built.
 
 ## Challenges we ran into
 
