@@ -56,6 +56,8 @@ export const crowdCaption = (players: number, sampled: number, saved = true): st
 
 /** Below this many players the crowd map is honest but thin, so we ask for more drawings. */
 export const THIN_CROWD = 10;
+/** The gallery ranks (Sharpest / Hall of Shame) only from this many drawings. */
+export const GALLERY_RANKED = 5;
 
 const Panel = ({ title, onClose, children, back = 'Back' }: { title: ReactNode; onClose: () => void; children: ReactNode; back?: string }) => {
   useEffect(() => {
@@ -123,7 +125,7 @@ export const MiniComposite = ({ px, mode, answer, drawings }: { px: number; mode
 
 type Layers = { wash: boolean; truth: boolean; mine: boolean };
 
-export const CrowdPanel = ({ init, px, onClose, onGallery, onShare }: { init: InitResponse; px: number; onClose: () => void; onGallery: () => void; onShare?: () => void }) => {
+export const CrowdPanel = ({ init, px, official, onClose, onGallery, onShare }: { init: InitResponse; px: number; official: number | null; onClose: () => void; onGallery: () => void; onShare?: () => void }) => {
   const [data, setData] = useState<CrowdResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [layers, setLayers] = useState<Layers>({ wash: true, truth: true, mine: true });
@@ -149,7 +151,7 @@ export const CrowdPanel = ({ init, px, onClose, onGallery, onShare }: { init: In
     const v: View = frameFor(init.mode, prepared.answer, size);
     paper(ctx, size, init.mode !== 'fill');
     if (prepared.nb.length) drawNeighbours(ctx, prepared.nb, sheetView(size), init.neighbours.map((n) => n.n), size);
-    if (layers.wash) composite(ctx, prepared.drawings, v, size);
+    if (layers.wash) composite(ctx, prepared.drawings, v, size, { acetate: true });
     if (layers.truth) inkOn(ctx, prepared.answer, v, 1, 1.6);
     if (layers.mine && prepared.mine) prepared.mine.forEach((r, i) => pencil(ctx, r, v, { close: true, width: 2.2, dash: [7, 5], seed: i + 1 }));
   }, [prepared, layers, size, init.mode]);
@@ -170,10 +172,13 @@ export const CrowdPanel = ({ init, px, onClose, onGallery, onShare }: { init: In
             <button aria-pressed={layers.wash} onClick={() => toggle('wash')}><i className="sw sw-wash" />Crowd</button>
             <button aria-pressed={layers.truth} onClick={() => toggle('truth')}><i className="sw sw-ink" />Real</button>
             {prepared?.mine && (
-              <button aria-pressed={layers.mine} onClick={() => toggle('mine')}><i className="sw sw-pencil" />Yours</button>
+              <button aria-pressed={layers.mine} onClick={() => toggle('mine')}><i className="sw sw-pencil" />{official !== null ? `Yours · official ${pct(official)}` : 'Yours'}</button>
             )}
           </div>
-          {data.players >= 2 && <p className="small muted">Ink line = at least half the drawings</p>}
+          <p className="small muted">
+            Darker ink means more people drew there{data.players >= 2 ? '; the line is where at least half agree' : ''}.
+            {prepared?.mine && official !== null ? ` Includes your official ${pct(official)} drawing.` : ''}
+          </p>
           {data.avg !== null && (
             <p className="small">
               Reddit’s average: <b>{pct(data.avg)}</b> from {data.players} mapmaker{data.players === 1 ? '' : 's'}
@@ -196,7 +201,7 @@ export const CrowdPanel = ({ init, px, onClose, onGallery, onShare }: { init: In
 
 // ---------- gallery ----------
 
-export const GalleryPanel = ({ init, onClose, onToast }: { init: InitResponse; onClose: () => void; onToast: (m: string) => void }) => {
+export const GalleryPanel = ({ init, onClose, onToast, onShare }: { init: InitResponse; onClose: () => void; onToast: (m: string) => void; onShare?: () => void }) => {
   const [data, setData] = useState<GalleryResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -274,16 +279,31 @@ export const GalleryPanel = ({ init, onClose, onToast }: { init: InitResponse; o
     <Panel title={<>The {init.name} gallery</>} onClose={onClose} back="Crowd map">
       {err && <p className="muted">{err}</p>}
       {!data && !err && <p className="muted">Pinning drawings to the wall…</p>}
-      {data && (
-        <>
-          {section('Sharpest pencils', 'The closest drawings today.', data.top)}
-          {section('Hall of Shame', 'Low scores, ranked by Funny votes.', data.shame)}
-          {section('Fresh ink', 'The latest drawings.', data.fresh)}
-          {!data.top.length && !data.fresh.length && !data.shame.length && (
-            <p className="muted">No drawings yet. Be the first mapmaker.</p>
-          )}
-        </>
-      )}
+      {data &&
+        (() => {
+          const all = [...data.top, ...data.fresh, ...data.shame].filter((c, i, a) => a.findIndex((x) => x.owner === c.owner) === i);
+          if (!all.length) return <p className="lede">No drawings on the wall yet.</p>;
+          // Rankings only mean something with a crowd; until then, show the wall as it is.
+          if (all.length < GALLERY_RANKED)
+            return (
+              <>
+                <div className={all.length === 1 ? 'gallery-solo' : ''}>{section(all.length === 1 ? 'The first drawing' : 'Every drawing so far', `${all.length} on the wall. Rankings start at ${GALLERY_RANKED}.`, all)}</div>
+                {onShare && (
+                  <button className="btn primary wide" onClick={onShare}>
+                    <span>{all.length === 1 ? 'Challenge a friend to draw #2' : 'Challenge a friend to add one'}</span>
+                    <Arrow />
+                  </button>
+                )}
+              </>
+            );
+          return (
+            <>
+              {section('Sharpest pencils', 'The closest drawings today.', data.top)}
+              {section('Hall of Shame', 'Low scores, ranked by Funny votes.', data.shame)}
+              {section('Fresh ink', 'The latest drawings.', data.fresh)}
+            </>
+          );
+        })()}
     </Panel>
   );
 };
@@ -291,7 +311,7 @@ export const GalleryPanel = ({ init, onClose, onToast }: { init: InitResponse; o
 // ---------- personal atlas ----------
 
 /** One day's plate: your drawing as a cut-paper piece in that day's accent, over the real outline. */
-const PlatePiece = ({ e, px }: { e: AtlasEntry; px: number }) => {
+export const PlatePiece = ({ e, px }: { e: AtlasEntry; px: number }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;

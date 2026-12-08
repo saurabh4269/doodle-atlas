@@ -3,13 +3,13 @@ import './index.css';
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ClaimResponse, InitResponse, Reveal, SubmitResponse } from '../shared/api';
-import { accentVars, MODE_LABEL, stampDay } from '../shared/day';
+import { accentVars, stampDay } from '../shared/day';
 import { simplifyRing, unpack, type Shape } from '../shared/geo';
 import { api, readChallenge, shareChallenge, storage } from './lib';
 import { Sheet, type RevealData } from './Sheet';
 import { answerOnDrawing } from './render';
 import { buzz, sound } from './sound';
-import { Arrow, AtlasPanel, CommentSheet, CrowdPanel, GalleryPanel, MiniComposite, MiniSheet } from './Panels';
+import { Arrow, AtlasPanel, CommentSheet, CrowdPanel, GalleryPanel } from './Panels';
 import { ResultView } from './Result';
 
 type Overlay = null | 'crowd' | 'gallery' | 'atlas' | 'comment' | 'confirm';
@@ -19,7 +19,7 @@ const useSheetSize = () => {
   const calc = () => {
     // clientWidth, not innerWidth: desktop Safari's scrollbar would make the column 15 px too wide.
     const w = Math.min(document.documentElement.clientWidth - 40, 560); // 20 px page margins
-    const h = window.innerHeight - 280; // room for header, prompt + controls
+    const h = window.innerHeight - 200; // room for header, one line + controls
     return Math.max(260, Math.floor(Math.min(w, Math.max(h, 300))));
   };
   const [px, setPx] = useState(calc);
@@ -225,7 +225,6 @@ const App = () => {
     );
   }
 
-  const mode = MODE_LABEL[init.mode];
   const showResult = phase === 'reveal' && result && (stage === 'stamp' || stage === null);
   const firstTime = ghost && phase === 'draw' && strokes.length === 0;
   const officialScore = init.mine?.score ?? firstScore;
@@ -245,7 +244,7 @@ const App = () => {
   if (overlay === 'crowd' && result) {
     return (
       <>
-        <CrowdPanel init={init} px={px} onClose={() => open(null)} onGallery={() => open('gallery')} onShare={share} />
+        <CrowdPanel init={init} px={px} official={officialScore} onClose={() => open(null)} onGallery={() => open('gallery')} onShare={share} />
         {toastEl}
       </>
     );
@@ -253,7 +252,7 @@ const App = () => {
   if (overlay === 'gallery') {
     return (
       <>
-        <GalleryPanel init={init} onClose={() => open('crowd')} onToast={setToast} />
+        <GalleryPanel init={init} onClose={() => open('crowd')} onToast={setToast} onShare={share} />
         {toastEl}
       </>
     );
@@ -306,15 +305,15 @@ const App = () => {
       ) : (
         <>
           <section className="title-block">
-            <p className="eyebrow">{practice ? 'Practice round · it won’t count' : mode.title}</p>
-            <h1 className="display">Draw {init.name}</h1>
-            <p className="lede">{mode.instruction}</p>
+            <h1 className="display-line">
+              {practice && <span className="practice-tag">Practice</span>}
+              {init.mode === 'fill' ? `Draw ${init.name} in the gap.` : `Draw ${init.name} from memory.`}
+            </h1>
           </section>
 
           {challenge && (
             <p className="challenge" role="note">
-              <b>{challenge.from ? `u/${challenge.from}` : 'A friend'}</b> says they matched <b>{pct(challenge.score)}</b> of the
-              real {init.name}. Can you beat it?
+              <b>{challenge.from ? `u/${challenge.from}` : 'A friend'}</b> matched <b>{pct(challenge.score)}</b>. Beat it.
             </p>
           )}
 
@@ -338,15 +337,15 @@ const App = () => {
               instant={stage === 'stamp'}
               onRevealStage={onStage}
             />
-            {firstTime && <p className="hint-first">Draw the outline in one go. Lift to close it.</p>}
+            {phase === 'draw' && strokes.length === 0 && init.mode === 'fill' && <div className="gap-pulse" aria-hidden="true" />}
             {phase === 'sending' && <div className="sending">Checking your outline…</div>}
           </div>
 
           {(phase === 'draw' || phase === 'sending') && (
             <>
               <p className="hint">
-                Lift to close. Add a stroke for each island.
-                {strokes.length > 1 && <span className="muted"> {strokes.length} of 8 strokes.</span>}
+                One stroke for the mainland, one per island.
+                {strokes.length > 1 && <span className="muted"> {strokes.length}/8</span>}
               </p>
               <div className="controls">
                 <button className="btn outline" disabled={!strokes.length || phase !== 'draw'} onClick={() => changeStrokes(strokes.slice(0, -1))}>
@@ -360,43 +359,9 @@ const App = () => {
                   <Arrow />
                 </button>
               </div>
-              <p className="fineprint">No peeking: the real outline only comes back after you submit.</p>
             </>
           )}
 
-          {phase !== 'reveal' && init.yesterday && init.yesterday.players > 0 && init.yesterday.drawings.length > 0 && (
-            <section className="yesterday">
-              <p className="eyebrow">Yesterday’s crowd drawing</p>
-              <h2 className="display-sm">Reddit’s {init.yesterday.name}</h2>
-              <div className="yesterday-row">
-                <MiniComposite
-                  px={112}
-                  mode={init.yesterday.mode}
-                  answer={init.yesterday.answer}
-                  drawings={init.yesterday.drawings}
-                />
-                <div className="stack-sm">
-                  <p className="small">
-                    {init.yesterday.players} drawing{init.yesterday.players === 1 ? '' : 's'}
-                    {init.yesterday.avg !== null ? ` · average ${pct(init.yesterday.avg)}` : ''}.
-                  </p>
-                  {init.yesterday.top && (
-                    <p className="small">
-                      Sharpest pencil: <b>u/{init.yesterday.top.username}</b> ({pct(init.yesterday.top.score)})
-                    </p>
-                  )}
-                  {init.yesterday.shame && init.yesterday.shame.owner !== init.yesterday.top?.owner && (
-                    <div className="shame-peek">
-                      <MiniSheet px={52} mode={init.yesterday.mode} answer={init.yesterday.answer} drawing={init.yesterday.shame.drawing} />
-                      <p className="small">
-                        Hall of Shame: u/{init.yesterday.shame.username} ({pct(init.yesterday.shame.score)})
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-          )}
         </>
       )}
 

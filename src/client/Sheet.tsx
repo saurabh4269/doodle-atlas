@@ -221,8 +221,8 @@ const pieceGeometry = (r: RevealData, px: number) => {
   return { d: pathData(r.drawing), k, ox: ((x0 + x1) / 2) * k, oy: ((y0 + y1) / 2) * k };
 };
 
-const GHOST_PATH =
-  'M120,150 C150,95 225,90 245,130 C262,165 300,160 292,205 C284,250 240,236 222,275 C204,312 150,300 140,262 C128,220 92,205 120,150 Z';
+// A small loop in the middle of the sheet, where the gap is: it shows the gesture, not the shape.
+const GHOST_PATH = 'M178,184 C190,166 220,166 228,184 C236,202 230,232 210,238 C190,244 170,232 168,212 C166,200 170,192 178,184 Z';
 
 const Ghost = ({ scale }: { scale: number }) => (
   <div className="ghost" aria-hidden="true" style={{ transform: `scale(${scale})` }}>

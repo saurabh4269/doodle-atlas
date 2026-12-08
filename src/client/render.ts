@@ -263,7 +263,24 @@ const hatch = (ctx: CanvasRenderingContext2D) => {
   return hatchCache;
 };
 
-/** Overlap in green, missed answer in rust hatching, extra drawing in a faint rust wash. */
+let dotCache: CanvasPattern | null = null;
+const dots = (ctx: CanvasRenderingContext2D) => {
+  if (dotCache) return dotCache;
+  const c = document.createElement('canvas');
+  c.width = c.height = 6;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgba(183,73,43,0.16)';
+  g.fillRect(0, 0, 6, 6);
+  g.fillStyle = C.pencil;
+  g.beginPath();
+  g.arc(1.5, 1.5, 1.1, 0, Math.PI * 2);
+  g.arc(4.5, 4.5, 1.1, 0, Math.PI * 2);
+  g.fill();
+  dotCache = ctx.createPattern(c, 'repeat');
+  return dotCache;
+};
+
+/** Overlap in green, missed answer in rust hatching, added (drawn over sea) in rust dots. */
 export const overlap = (
   ctx: CanvasRenderingContext2D,
   drawing: Shape,
@@ -307,7 +324,7 @@ export const overlap = (
   };
   const both = layer((g) => { g.fillStyle = C.verdigris; g.fillRect(0, 0, px, px); }, cA, 'source-over', cB, 'destination-in');
   const missed = layer((g) => { g.fillStyle = hatch(g)!; g.fillRect(0, 0, px, px); }, cA, 'source-over', cB, 'destination-out');
-  const extra = layer((g) => { g.fillStyle = C.pencil; g.fillRect(0, 0, px, px); }, cB, 'source-over', cA, 'destination-out');
+  const extra = layer((g) => { g.fillStyle = dots(g)!; g.fillRect(0, 0, px, px); }, cB, 'source-over', cA, 'destination-out');
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -315,7 +332,7 @@ export const overlap = (
   ctx.drawImage(both, 0, 0);
   ctx.globalAlpha = 0.8 * t;
   ctx.drawImage(missed, 0, 0);
-  ctx.globalAlpha = 0.1 * t;
+  ctx.globalAlpha = 0.75 * t; // 'Added' in the key: drawn where there is no land
   ctx.drawImage(extra, 0, 0);
   ctx.restore();
 };
@@ -366,7 +383,7 @@ export const composite = (
   drawings: Shape[],
   v: View,
   w: number,
-  opts: { res?: number; consensus?: boolean; lines?: boolean; h?: number } = {}
+  opts: { res?: number; consensus?: boolean; lines?: boolean; h?: number; acetate?: boolean } = {}
 ) => {
   const n = drawings.length;
   if (!n) return;
@@ -393,6 +410,62 @@ export const composite = (
     dens[y * rx + x] = sum / cnt / n;
   }
 
+  if (opts.acetate) {
+    acetateLayers(ctx, drawings, v, n);
+  } else {
+    paintBands(ctx, dens, rx, ry, w, h, n);
+  }
+
+  if (opts.consensus !== false && n >= 2) {
+    const segs = contour(dens, rx, ry, 0.5);
+    const sx = w / rx, sy = h / ry;
+    ctx.save();
+    ctx.strokeStyle = C.edge;
+    ctx.lineWidth = Math.max(1.2, w / 300);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const [x0, y0, x1, y1] of segs) {
+      ctx.moveTo((x0! + 0.5) * sx, (y0! + 0.5) * sy);
+      ctx.lineTo((x1! + 0.5) * sx, (y1! + 0.5) * sy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+
+/**
+ * "Light table" print: every drawing is one translucent petrol acetate sheet with a thin edge,
+ * multiplied over the water, so places where more people drew are visibly darker.
+ * `upto` (0..1 per layer) lets a replay grow layers in.
+ */
+export const acetateLayers = (ctx: CanvasRenderingContext2D, drawings: Shape[], v: View, n = drawings.length, upto?: number[]) => {
+  const alpha = Math.max(0.1, Math.min(0.5, 1.5 / (n + 2)));
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  drawings.forEach((d, i) => {
+    const a = upto ? upto[i] ?? 1 : 1;
+    if (a <= 0) return;
+    const path = new Path2D();
+    for (const r of d) {
+      for (let j = 0; j < r.length; j += 2) {
+        const x = r[j]! * v.k + v.ox, y = r[j + 1]! * v.k + v.oy;
+        if (j === 0) path.moveTo(x, y);
+        else path.lineTo(x, y);
+      }
+      path.closePath();
+    }
+    ctx.globalAlpha = alpha * a;
+    ctx.fillStyle = '#316B78';
+    ctx.fill(path, 'evenodd');
+    ctx.globalAlpha = Math.min(1, alpha * 1.6) * a;
+    ctx.strokeStyle = '#184F64';
+    ctx.lineWidth = 1;
+    ctx.stroke(path);
+  });
+  ctx.restore();
+};
+
+const paintBands = (ctx: CanvasRenderingContext2D, dens: Float32Array, rx: number, ry: number, w: number, h: number, n: number) => {
   // paint bands at device resolution with bilinear sampling (smooth contours, flat matte fills)
   const dpr = ctx.getTransform().a || 1;
   const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
@@ -423,22 +496,6 @@ export const composite = (
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(img, 0, 0);
   ctx.restore();
-
-  if (opts.consensus !== false && n >= 2) {
-    const segs = contour(dens, rx, ry, 0.5);
-    const sx = w / rx, sy = h / ry;
-    ctx.save();
-    ctx.strokeStyle = C.edge;
-    ctx.lineWidth = Math.max(1.2, w / 300);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (const [x0, y0, x1, y1] of segs) {
-      ctx.moveTo((x0! + 0.5) * sx, (y0! + 0.5) * sy);
-      ctx.lineTo((x1! + 0.5) * sx, (y1! + 0.5) * sy);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
 };
 
 /** View that frames the answer (and whatever is near it) for composite screens. */

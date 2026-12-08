@@ -1,11 +1,12 @@
 import { showLoginPrompt } from '@devvit/web/client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CrowdResponse, InitResponse, Reveal } from '../shared/api';
-import { addDays, kindLabel, MODE_LABEL, puzzleFor } from '../shared/day';
+import type { AtlasEntry, CrowdResponse, InitResponse, Reveal } from '../shared/api';
+import { addDays, puzzleFor, tomorrowClue } from '../shared/day';
 import { bounds, unpack, type Shape } from '../shared/geo';
 import type { Challenge } from './lib';
 import { api } from './lib';
-import { Arrow, crowdCaption, THIN_CROWD } from './Panels';
+import { Arrow, THIN_CROWD } from './Panels';
+import { CountryCard } from './cards';
 import { C, comparable, composite, fitRect, fitView, overlap, pathData, setupCanvas, type View } from './render';
 import type { RevealData } from './Sheet';
 
@@ -13,8 +14,8 @@ const pct = (n: number) => `${Math.round(n)}%`;
 
 /**
  * "Your Italy": the player's dashed line over the real solid outline, overlap in green, misses
- * hatched. Motion (from the build sheet): ink the true path over 480 ms, fill overlap and hatch over
- * 160 ms from 340 ms. Reduced motion paints the final frame at once (global CSS rule).
+ * hatched, extra tinted. Motion: ink the true path over 480 ms, fills fade in from 340 ms.
+ * Reduced motion paints the final frame at once (global CSS rule).
  */
 const YourOverlay = ({ reveal, size, animate }: { reveal: RevealData; size: number; animate: boolean }) => {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -38,8 +39,17 @@ const YourOverlay = ({ reveal, size, animate }: { reveal: RevealData; size: numb
   );
 };
 
-/** "Reddit's Italy": the real crowd density print, with honest small-sample copy. */
-const CrowdPrint = ({ init, width, saved, onShare }: { init: InitResponse; width: number; saved: boolean; onShare?: (() => void) | undefined }) => {
+const Key = () => (
+  <div className="key" aria-hidden="true">
+    <span><i className="k-yours" />Your pencil</span>
+    <span><i className="k-real" />Real coast</span>
+    <span><i className="k-miss" />Missed</span>
+    <span><i className="k-extra" />Added</span>
+  </div>
+);
+
+/** "Reddit's Italy": every real drawing as a translucent acetate layer; darker = more people drew there. */
+const CrowdPrint = ({ init, width }: { init: InitResponse; width: number }) => {
   const [data, setData] = useState<CrowdResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -54,7 +64,7 @@ const CrowdPrint = ({ init, width, saved, onShare }: { init: InitResponse; width
     const cmp = comparable(init.mode, unpack(data.answer), data.drawings.map(unpack));
     const [x0, y0, x1, y1] = bounds(cmp.answer);
     const aspect = (x1 - x0) / Math.max(1, y1 - y0);
-    const h = Math.round(Math.min(width * 0.75, 380, Math.max(width * 0.39, (width * 0.5) / Math.max(0.4, aspect))));
+    const h = Math.round(Math.min(width * 1.05, 460, Math.max(width * 0.6, width / Math.max(0.4, aspect))));
     return { ...cmp, h };
   }, [data, init.mode, width]);
 
@@ -65,7 +75,7 @@ const CrowdPrint = ({ init, width, saved, onShare }: { init: InitResponse; width
     ctx.fillStyle = C.water;
     ctx.fillRect(0, 0, width, prepared.h);
     const v = fitRect(bounds(prepared.answer), width, prepared.h, 0.1);
-    composite(ctx, prepared.drawings, v, width, { h: prepared.h });
+    composite(ctx, prepared.drawings, v, width, { h: prepared.h, acetate: true });
   }, [prepared, width]);
 
   if (err)
@@ -83,42 +93,27 @@ const CrowdPrint = ({ init, width, saved, onShare }: { init: InitResponse; width
         </button>
       </div>
     );
-  if (!data || !prepared)
-    return (
-      <div className="crowd-empty loading" style={{ width }}>
-        <p>Gathering today’s drawings…</p>
-      </div>
-    );
+  if (!data || !prepared) return <div className="crowd-empty loading skeleton" style={{ width, height: Math.round(width * 0.8) }} aria-label="Loading Reddit’s drawings" />;
+  const n = data.players;
   return (
     <>
-      <p className="lede">{crowdCaption(data.players, data.sampled, saved)}</p>
       {data.drawings.length > 0 ? (
-        <canvas ref={ref} className="crowd-print" role="img" aria-label={`Density map of ${data.sampled} drawings of ${init.name}`} />
+        <canvas ref={ref} className="crowd-print bleed" role="img" aria-label={`${data.sampled} drawings of ${init.name} stacked`} />
       ) : (
-        <div className="crowd-empty" style={{ width, height: Math.round(width * 0.39) }}>
-          <p>No drawings yet. Be the first mapmaker.</p>
+        <div className="crowd-empty" style={{ width, height: Math.round(width * 0.6) }}>
+          <p>No drawings yet. Be the first layer.</p>
         </div>
       )}
-      {data.drawings.length >= 2 && <p className="small muted">Ink line = at least half the drawings</p>}
-      {onShare && data.players < THIN_CROWD && (
-        <button className="link thin-ask" onClick={onShare}>
-          Challenge a friend to add a layer
-        </button>
-      )}
+      <p className="count-line">
+        {n === 0
+          ? 'Nobody has drawn it yet.'
+          : n === 1
+            ? '1 drawing so far. Every new one adds a layer.'
+            : n < THIN_CROWD
+              ? `${n} drawings so far. Every new one adds a layer.`
+              : `${n} drawings${data.sampled < n ? ` (${data.sampled} shown)` : ''}. Darker ink means more people drew here.`}
+      </p>
     </>
-  );
-};
-
-/** A teaser for the next plate: the kind of place and the mode, never the name. */
-const Tomorrow = ({ day }: { day: string }) => {
-  const next = puzzleFor(addDays(day, 1));
-  return (
-    <p className="tomorrow">
-      <span className="eyebrow">Tomorrow · No. {next.number}</span>
-      <span>
-        {kindLabel(next.shape).replace(/^a /, 'A ')}. {MODE_LABEL[next.mode].title}.
-      </span>
-    </p>
   );
 };
 
@@ -139,117 +134,238 @@ type ResultProps = {
   onShare: () => void;
 };
 
+const STEPS = 4; // your map, Reddit's map, your move, tomorrow; then the hub
+
 export const ResultView = (p: ResultProps) => {
   const { init, result, practice, officialScore, challenge } = p;
-  const me = result.me;
-  const ovSize = Math.max(132, Math.min(190, Math.round(p.width * 0.45)));
+  // A fresh reveal plays the story; returning players land on the summary.
+  const [step, setStep] = useState(p.animate ? 0 : STEPS);
+  const go = (s: number) => {
+    setStep(s);
+    window.scrollTo({ top: 0 });
+  };
   const mine = Math.round(officialScore ?? result.score); // compare what the player sees
   const who = challenge?.from ? `u/${challenge.from}` : 'your friend';
-  return (
-    <>
-      <section className="result-your" aria-label={`Your ${init.name}`}>
+  const big = Math.min(p.width, 340);
+  const next = puzzleFor(addDays(init.day, 1));
+
+  const skip = step < STEPS && (
+    <div className="story-top">
+      <span className="dots" aria-label={`Step ${step + 1} of ${practice ? 1 : STEPS}`}>
+        {Array.from({ length: practice ? 1 : STEPS }, (_, i) => (
+          <i key={i} className={i === step ? 'on' : ''} />
+        ))}
+      </span>
+      <button className="link small" onClick={() => go(STEPS)}>
+        Skip to summary
+      </button>
+    </div>
+  );
+
+  // 1. The lift-off reveal, big number, one-line verdict.
+  if (step === 0)
+    return (
+      <section className="story" aria-label={`Your ${init.name}`}>
+        {skip}
+        <p className="eyebrow">{practice ? `Practice · your official score is ${officialScore !== null ? pct(officialScore) : 'saved'}` : 'Your drawing'}</p>
         <h1 className="display">Your {init.name}</h1>
-        <div className="your-row">
-          <YourOverlay reveal={p.reveal} size={ovSize} animate={p.animate} />
-          <div className={`score-col ${p.animate ? 'animate' : ''}`} aria-live="polite">
-            <p className="score">{pct(result.score)}</p>
-            <p className="eyebrow">{practice ? 'Practice · outline overlap' : 'Outline overlap'}</p>
-            <p className="verdict">{result.verdict}</p>
-          </div>
+        <div className="story-stage">
+          <YourOverlay reveal={p.reveal} size={big} animate={p.animate} />
         </div>
-        <div className="key" aria-hidden="true">
-          <span><i className="k-yours" />Yours</span>
-          <span><i className="k-real" />Real</span>
-          <span><i className="k-miss" />Missed</span>
+        <div className={`story-score ${p.animate ? 'animate' : ''}`} aria-live="polite">
+          <p className="score">{pct(result.score)}</p>
+          <p className="verdict">{result.verdict}</p>
         </div>
-
-        {/* The next move sits right under the score, above the fold at 390 px. */}
-        <div className="act-row">
-          {!practice && (
-            <button className="btn outline" onClick={p.onShare}>
-              Challenge a friend
-            </button>
-          )}
-          {result.saved && !practice && (
-            <button className="btn outline" onClick={p.onComment} disabled={p.commented}>
-              {p.commented ? 'Commented' : 'Comment score'}
-            </button>
-          )}
+        <Key />
+        {challenge && !practice && (
+          <p className="challenge-result">
+            {mine > challenge.score
+              ? `You beat ${who}’s ${pct(challenge.score)}.`
+              : mine === challenge.score
+                ? `Dead heat with ${who} at ${pct(challenge.score)}.`
+                : `${challenge.from ? `u/${challenge.from}` : 'Your friend'} still leads with ${pct(challenge.score)}.`}
+          </p>
+        )}
+        <div className="story-next">
           {practice ? (
-            <button className="btn outline" onClick={p.onPractice}>
-              Practice again
-            </button>
-          ) : (
-            <button className="btn outline icon-only" onClick={p.onPractice} aria-label="Practice again" title="Practice again">
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M15.5 6.5A6.5 6.5 0 1 0 16.5 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
-                <path d="M16.5 2.5v4.5H12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
-              </svg>
-            </button>
-          )}
-        </div>
-
-        <div className="progress">
-          {practice ? (
-            <p>Practice drawing. Your first try{officialScore !== null ? ` (${pct(officialScore)})` : ''} is the one that counts.</p>
-          ) : !result.saved ? (
-            <p>
-              <button className="link" onClick={() => showLoginPrompt()}>
-                Sign in to save to your atlas
+            <>
+              <button className="btn outline" onClick={p.onPractice}>
+                Practice again
               </button>
-              . Your first drawing today is kept, so you’ll see where you rank.
-            </p>
-          ) : result.players <= 1 ? (
-            <p>You’re the first mapmaker today.</p>
+              <button className="btn primary grow" onClick={() => go(STEPS)}>
+                <span>Done</span>
+                <Arrow />
+              </button>
+            </>
           ) : (
-            <p>
-              Better than <b>{result.percentile ?? 0}%</b> of {result.players} mapmakers
-              {result.avg !== null ? ` · Reddit’s average ${pct(result.avg)}` : ''}.
-            </p>
-          )}
-          {challenge && !practice && (
-            <p className="challenge-result">
-              {mine > challenge.score
-                ? `You beat ${who}’s ${pct(challenge.score)}. Send it back.`
-                : mine === challenge.score
-                  ? `Dead heat with ${who} at ${pct(challenge.score)}.`
-                  : `${challenge.from ? `u/${challenge.from}` : 'Your friend'} still leads with ${pct(challenge.score)}.`}
-            </p>
-          )}
-          {me && (
-            <p className="stats">
-              <span><b>{me.streak}</b> day streak</span>
-              <span><b>{me.played}</b> places drawn</span>
-              <span><b>{pct(me.avg)}</b> your average</span>
-            </p>
+            <button className="btn primary wide" onClick={() => go(1)}>
+              <span>See Reddit’s {init.name}</span>
+              <Arrow />
+            </button>
           )}
         </div>
       </section>
+    );
 
-      <section className="result-crowd" aria-label={`Reddit’s ${init.name}`}>
-        <h2 className="display">Reddit’s {init.name}</h2>
-        <CrowdPrint init={init} width={p.width} saved={result.saved} onShare={practice ? undefined : p.onShare} />
-        <button className="btn primary wide" onClick={p.onCrowd}>
-          <span>Explore the crowd map</span>
-          <Arrow />
-        </button>
-        <Tomorrow day={init.day} />
-        <div className="link-row">
-          {result.saved ? (
-            <button className="link" onClick={p.onAtlas}>
-              Open your atlas
-            </button>
-          ) : (
-            <button className="link" onClick={() => showLoginPrompt()}>
-              Sign in to save to your atlas
-            </button>
-          )}
-          <button className="link" onClick={p.onPractice}>
-            Practice again
+  // 2. Reddit's map, full-bleed, with the honest count.
+  if (step === 1)
+    return (
+      <section className="story" aria-label={`Reddit’s ${init.name}`}>
+        {skip}
+        <p className="eyebrow">Everyone’s drawings, stacked</p>
+        <h1 className="display">Reddit’s {init.name}</h1>
+        <CrowdPrint init={init} width={p.width + 40} />
+        <div className="story-next">
+          <button className="btn primary wide" onClick={() => go(2)}>
+            <span>Your move</span>
+            <Arrow />
           </button>
         </div>
       </section>
-    </>
+    );
+
+  // 3. The community action: the only two calls to action.
+  if (step === 2)
+    return (
+      <section className="story" aria-label="Your move">
+        {skip}
+        <p className="eyebrow">Your move</p>
+        <h1 className="display">Add a layer.</h1>
+        <p className="lede">Send your {pct(mine)} to a friend, or post it in the thread.</p>
+        <div className="story-actions">
+          <button className="btn primary wide" onClick={p.onShare}>
+            <span>Challenge a friend</span>
+            <Arrow />
+          </button>
+          {result.saved ? (
+            <button className="btn outline wide" onClick={p.onComment} disabled={p.commented}>
+              {p.commented ? 'Commented' : 'Comment my score'}
+            </button>
+          ) : (
+            <button className="btn outline wide" onClick={() => showLoginPrompt()}>
+              Sign in to save your drawing
+            </button>
+          )}
+        </div>
+        <div className="story-next">
+          <button className="link" onClick={() => go(3)}>
+            Next: tomorrow’s plate →
+          </button>
+        </div>
+      </section>
+    );
+
+  // 4. The plate drops into your atlas; tomorrow is teased, not named.
+  if (step === 3) {
+    const plate: AtlasEntry = {
+      day: init.day,
+      id: init.id,
+      name: init.name,
+      score: officialScore ?? result.score,
+      drawing: result.drawing,
+      answer: result.answer,
+      mode: init.mode,
+    };
+    return (
+      <section className="story" aria-label="Tomorrow">
+        {skip}
+        <p className="eyebrow">{result.saved ? `Card No. ${init.number} is in your atlas` : 'Sign in and this card is yours'}</p>
+        <div className="plate-table">
+          <div className="plate-drop">
+            <CountryCard e={plate} number={init.number} w={Math.min(190, Math.round(p.width * 0.5))} />
+          </div>
+        </div>
+        <div className="tomorrow-card">
+          <p className="eyebrow">Tomorrow · No. {next.number}</p>
+          <p className="clue">{tomorrowClue(next.shape)}</p>
+        </div>
+        <div className="story-next">
+          <button className="btn outline" onClick={p.onPractice}>
+            Practice
+          </button>
+          <button className="btn primary grow" onClick={() => go(STEPS)}>
+            <span>Done</span>
+            <Arrow />
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  // Summary hub: the score with Practice again right beside it, then everything else.
+  const me = result.me;
+  const card: AtlasEntry = { day: init.day, id: init.id, name: init.name, score: officialScore ?? result.score, drawing: result.drawing, answer: result.answer, mode: init.mode };
+  const thumb = Math.max(108, Math.min(150, Math.round(p.width * 0.36)));
+  return (
+    <section className="hub" aria-label="Summary">
+      <div className="hub-score">
+        <YourOverlay reveal={p.reveal} size={thumb} animate={false} />
+        <div className="hub-score-text">
+          <p className="eyebrow">{practice ? 'Practice' : `Your ${init.name}`}</p>
+          <p className="score-md">{pct(practice ? result.score : (officialScore ?? result.score))}</p>
+          <p className="small">{result.verdict}</p>
+          <button className="btn outline sm" onClick={p.onPractice}>
+            Practice again
+          </button>
+        </div>
+      </div>
+      {!practice && (
+        <button className="hub-card" onClick={result.saved ? p.onAtlas : () => showLoginPrompt()}>
+          <CountryCard e={card} number={init.number} w={84} />
+          <span>
+            <b>{result.saved ? 'Card earned' : 'Card waiting'}</b>
+            <small>{result.saved ? `${init.name}, No. ${init.number}, is in your atlas.` : 'Sign in to keep it in your atlas.'}</small>
+          </span>
+          <Arrow />
+        </button>
+      )}
+      {!result.saved && (
+        <p className="small">
+          <button className="link" onClick={() => showLoginPrompt()}>
+            Sign in
+          </button>{' '}
+          to save today’s drawing to Reddit’s map.
+        </p>
+      )}
+      <nav className="hub-list" aria-label="More">
+        <button className="hub-row" onClick={p.onCrowd}>
+          <span>
+            <b>Reddit’s {init.name}</b>
+            <small>Crowd map and gallery</small>
+          </span>
+          <Arrow />
+        </button>
+        <button className="hub-row" onClick={result.saved ? p.onAtlas : () => showLoginPrompt()}>
+          <span>
+            <b>Your atlas</b>
+            <small>{me ? `${me.played} plate${me.played === 1 ? '' : 's'} · ${me.streak}-day streak` : 'Sign in to start collecting plates'}</small>
+          </span>
+          <Arrow />
+        </button>
+        {!practice && (
+          <button className="hub-row" onClick={p.onShare}>
+            <span>
+              <b>Challenge a friend</b>
+              <small>Send your {pct(mine)}</small>
+            </span>
+            <Arrow />
+          </button>
+        )}
+        {!practice && result.saved && !p.commented && (
+          <button className="hub-row" onClick={p.onComment}>
+            <span>
+              <b>Comment my score</b>
+              <small>Posted as you, after a preview</small>
+            </span>
+            <Arrow />
+          </button>
+        )}
+      </nav>
+      {me && me.played > me.streak && <p className="small muted">Streaks count plates drawn on their own day; archive plates add to your atlas.</p>}
+      <p className="small muted">
+        Tomorrow · No. {next.number}: {tomorrowClue(next.shape)}
+      </p>
+    </section>
   );
 };
 

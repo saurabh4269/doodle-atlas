@@ -65,6 +65,22 @@ export const kindLabel = (s: ShapeInfo): string =>
   s.kind === 'state' ? 'a US state' : `a country in ${s.region}`;
 
 /**
+ * Tomorrow's clue: one geographic hint from the catalogue (region, rough position, real size), never
+ * the name. cx = longitude, cy = -latitude in the catalogue.
+ */
+export const tomorrowClue = (s: ShapeInfo): string => {
+  const km = `${(s.km >= 1000 ? Math.round(s.km / 100) * 100 : Math.round(s.km / 10) * 10).toLocaleString('en-US')} km`;
+  const size = `about ${km} end to end`;
+  if (s.kind === 'state') {
+    const lat = -s.cy, lon = s.cx;
+    const where = lon < -104 ? 'in the West' : lat < 37 ? 'in the South' : lon > -81 && lat > 39 ? 'in the Northeast' : 'in the Midwest';
+    return `A US state ${where}, ${size}.`;
+  }
+  const south = s.cy > 0 ? ', south of the equator' : '';
+  return `A country in ${s.region}${south}, ${size}.`;
+};
+
+/**
  * One fixed frame, new paper every day: each plate gets an accent colour from a 7-colour rotation,
  * so consecutive posts in the feed read as different days. Keyed by plate number.
  */
