@@ -28,7 +28,9 @@ menu.post('/post-day', async (c) =>
       form: {
         title: 'Post a Doodle Atlas plate',
         acceptLabel: 'Post it',
-        fields: [{ type: 'string', name: 'day', label: 'Day (YYYY-MM-DD, UTC)', required: true }],
+        fields: [
+          { type: 'string', name: 'day', label: 'Day (YYYY-MM-DD, UTC)', required: true, defaultValue: todayKey() },
+        ],
       },
       data: { day: todayKey() },
     },

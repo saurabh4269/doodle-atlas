@@ -826,7 +826,7 @@ em {
 .card-frame {
   position: relative;
   flex: none;
-  width: clamp(64px, min(30vw, 44vh), 230px);
+  width: clamp(64px, min(36vw, 50vh), 250px);
   aspect-ratio: 1;
   border: 1.5px dashed rgba(59, 42, 30, 0.6);
   outline: 1px solid rgba(59, 42, 30, 0.25);
@@ -861,6 +861,22 @@ em {
   display: flex;
   gap: 10px;
   align-items: center;
+}
+
+/* Tall, narrow cards (phones): stack the empty frame above the prompt so the card fills its height. */
+@media (max-aspect-ratio: 4/5) and (min-height: 420px) {
+  .card-body {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 18px;
+  }
+  .card-frame {
+    width: clamp(110px, min(62vw, 30vh), 300px);
+  }
+  .card-copy {
+    justify-items: center;
+  }
 }
 
 @media (max-height: 300px) {
