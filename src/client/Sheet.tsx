@@ -9,6 +9,7 @@ export type RevealData = { drawing: Shape; answer: Shape };
 type Props = {
   px: number;
   nb: Shape[];
+  nbNames?: string[];
   strokes: number[][];
   onStrokes: (next: number[][]) => void;
   locked: boolean;
@@ -24,7 +25,7 @@ type Props = {
 const MIN_STEP = 5; // sheet units between kept points
 const MIN_AREA = SHEET * SHEET * 0.004;
 
-export const Sheet = ({ px, nb, strokes, onStrokes, locked, ghost, onFirstTouch, onTooSmall, reveal, instant, onRevealStage }: Props) => {
+export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFirstTouch, onTooSmall, reveal, instant, onRevealStage }: Props) => {
   const base = useRef<HTMLCanvasElement>(null);
   const top = useRef<HTMLCanvasElement>(null);
   const live = useRef<number[] | null>(null);
@@ -44,8 +45,19 @@ export const Sheet = ({ px, nb, strokes, onStrokes, locked, ghost, onFirstTouch,
     if (!cv || px <= 0) return;
     const ctx = setupCanvas(cv, px);
     paper(ctx, px, nb.length === 0);
-    if (nb.length) drawNeighbours(ctx, nb, sheetView(px));
-  }, [px, nb]);
+    if (nb.length) drawNeighbours(ctx, nb, sheetView(px), nbNames, px);
+    // repaint once the display font is ready so labels use IM Fell, not a fallback
+    let alive = true;
+    void document.fonts?.ready.then(() => {
+      if (!alive || !nb.length) return;
+      const c2 = setupCanvas(cv, px);
+      paper(c2, px, false);
+      drawNeighbours(c2, nb, sheetView(px), nbNames, px);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [px, nb, nbNames]);
 
   const paint = (t: number) => {
     const cv = top.current;

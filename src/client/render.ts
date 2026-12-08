@@ -5,6 +5,7 @@ import {
   mapShape,
   normalise,
   rasterise,
+  ringArea,
   SHEET,
   type Bounds,
   type Shape,
@@ -125,8 +126,8 @@ export const paper = (ctx: CanvasRenderingContext2D, px: number, grid = true) =>
   ctx.restore();
 };
 
-/** Neighbouring land in sepia ink (fill-the-gap mode). */
-export const neighbours = (ctx: CanvasRenderingContext2D, nb: Shape[], v: View) => {
+/** Neighbouring land in sepia ink (fill-the-gap mode), labelled like an old atlas. */
+export const neighbours = (ctx: CanvasRenderingContext2D, nb: Shape[], v: View, names?: string[], px?: number) => {
   ctx.save();
   for (const s of nb) {
     tracePath(ctx, s, v);
@@ -142,7 +143,67 @@ export const neighbours = (ctx: CanvasRenderingContext2D, nb: Shape[], v: View) 
     tracePath(ctx, s, v);
     ctx.stroke();
   }
+  if (names && px) {
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = C.ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const size = Math.max(9, Math.min(12, px / 40));
+    ctx.font = `italic ${size}px "IM Fell English", Georgia, serif`;
+    ctx.letterSpacing = '0.16em';
+    nb.forEach((s, i) => {
+      const name = names[i];
+      if (!name) return;
+      // label the biggest ring at its most "inland" point, only if the word fits there
+      let best: number[] | null = null, bestA = 0;
+      for (const r of s) { const a = ringArea(r); if (a > bestA) { bestA = a; best = r; } }
+      if (!best) return;
+      const spot = inland(best, [-v.ox / v.k, -v.oy / v.k, (px - v.ox) / v.k, (px - v.oy) / v.k]);
+      if (!spot) return;
+      const cx = spot[0] * v.k + v.ox, cy = spot[1] * v.k + v.oy, room = spot[2] * v.k;
+      const w = ctx.measureText(name.toUpperCase()).width + 6;
+      if (room < size * 0.75 || w / 2 > room * 1.45 || cx < w / 2 || cx > px - w / 2) return;
+      ctx.fillText(name.toUpperCase(), cx, cy);
+    });
+  }
   ctx.restore();
+};
+
+const inRing = (x: number, y: number, r: number[]) => {
+  let c = false;
+  const n = r.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = r[i * 2]!, yi = r[i * 2 + 1]!, xj = r[j * 2]!, yj = r[j * 2 + 1]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+const edgeDist = (x: number, y: number, r: number[]) => {
+  let d = Infinity;
+  const n = r.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const ax = r[j * 2]!, ay = r[j * 2 + 1]!, bx = r[i * 2]!, by = r[i * 2 + 1]!;
+    const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l));
+    d = Math.min(d, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+  }
+  return d;
+};
+/** Grid-searched pole of inaccessibility within the visible box: [x, y, distance to edge]. */
+const inland = (r: number[], box: Bounds): [number, number, number] | null => {
+  const [x0, y0, x1, y1] = bounds([r]);
+  const bx0 = Math.max(x0, box[0] + 10), by0 = Math.max(y0, box[1] + 10), bx1 = Math.min(x1, box[2] - 10), by1 = Math.min(y1, box[3] - 10);
+  if (bx1 <= bx0 || by1 <= by0) return null;
+  let best: [number, number, number] | null = null;
+  const N = 14;
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const x = bx0 + ((bx1 - bx0) * i) / N, y = by0 + ((by1 - by0) * j) / N;
+    if (!inRing(x, y, r)) continue;
+    // the sheet edge counts as an edge too, so labels don't hug the frame
+    const d = Math.min(edgeDist(x, y, r), x - box[0], box[2] - x, y - box[1], box[3] - y);
+    if (!best || d > best[2]) best = [x, y, d];
+  }
+  return best;
 };
 
 const pathLength = (s: Shape, v: View) => {

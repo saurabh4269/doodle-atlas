@@ -135,7 +135,7 @@ export const CrowdPanel = ({ init, px, onClose, onGallery }: { init: InitRespons
     if (prepared.nb.length) {
       ctx.save();
       ctx.globalAlpha = 0.75;
-      drawNeighbours(ctx, prepared.nb, sheetView(size));
+      drawNeighbours(ctx, prepared.nb, sheetView(size), init.neighbours.map((n) => n.n), size);
       ctx.restore();
     }
     if (layers.wash) composite(ctx, prepared.drawings, v, size);

@@ -87,6 +87,7 @@ const App = () => {
   }, [toast]);
 
   const nb: Shape[] = useMemo(() => (init?.neighbours ?? []).map((n) => unpack(n.p)), [init]);
+  const nbNames = useMemo(() => (init?.neighbours ?? []).map((n) => n.n), [init]);
 
   const reveal: RevealData | null = useMemo(() => {
     if (!result || !init) return null;
@@ -214,7 +215,14 @@ const App = () => {
           aria-pressed={soundOn}
           onClick={() => setSoundOn(sound.toggle())}
         >
-          {soundOn ? '♪' : '♪̸'}
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor" />
+            {soundOn ? (
+              <path d="M11 5.5c1 .8 1 4.2 0 5M12.8 3.8c2 1.8 2 6.6 0 8.4" stroke="currentColor" fill="none" strokeWidth="1.2" strokeLinecap="round" />
+            ) : (
+              <path d="M11 6l4 4M15 6l-4 4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            )}
+          </svg>
         </button>
       </header>
 
@@ -233,6 +241,7 @@ const App = () => {
         <Sheet
           px={px}
           nb={nb}
+          nbNames={nbNames}
           strokes={phase === 'reveal' ? [] : strokes}
           onStrokes={changeStrokes}
           locked={phase !== 'draw'}
