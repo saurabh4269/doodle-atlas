@@ -35,6 +35,8 @@ You draw with a red pencil, lift to close the shape, add islands as extra stroke
 
 Then comes **Reddit's map**: every player's drawing painted as one watercolour wash, with an inked line where at least half of Reddit agrees. After that there is a **gallery** with usernames: the sharpest pencils, fresh ink, and a **Hall of Shame** ranked by 😂 votes. Your own **Doodle Atlas** is a world map made only of your doodles, each placed where the place really is, and it grows by one place a day alongside your streak.
 
+You don't need an account to play. If you log in from the result screen, the drawing you just made (held on the server, so it can't be swapped) is saved to Reddit's map. **Challenge a friend** shares the post through Reddit's share sheet; your friend's feed card then reads "u/you matched 67%. Beat it?".
+
 The feed card changes every day and teases yesterday's crowd map ("Yesterday, 52 of you drew France like this"). Sharing follows Reddit's rules: one pinned prompt per post, and "Comment my score" posts as you, only after a preview.
 
 ## How we built it
