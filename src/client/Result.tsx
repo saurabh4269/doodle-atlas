@@ -249,17 +249,21 @@ export const ResultView = (p: ResultProps) => {
   );
 
   // 1. The lift-off reveal, big number, one-line verdict.
+  const gain = practice && officialScore !== null ? Math.round(result.score) - Math.round(officialScore) : 0;
   if (step === 0)
     return (
       <section className="story" aria-label={`Your ${init.name}`}>
         {skip}
-        <p className="eyebrow">{practice ? `Practice · your official score is ${officialScore !== null ? pct(officialScore) : 'saved'}${officialScore !== null && Math.round(result.score) > Math.round(officialScore) ? ` · +${Math.round(result.score) - Math.round(officialScore)} on it, nice` : ''}` : 'Your drawing'}</p>
+        <p className="eyebrow">{practice ? `Practice · official ${officialScore !== null ? pct(officialScore) : 'saved'}` : 'Your drawing'}</p>
         <h1 className="display">Your {init.name}</h1>
         <div className="story-stage">
           <YourOverlay reveal={p.reveal} size={big} animate={p.animate} />
         </div>
         <div className={`story-score ${p.animate ? 'animate' : ''}`} aria-live="polite">
-          <p className="score">{pct(result.score)}</p>
+          <div className="score-line">
+            <p className="score">{pct(result.score)}</p>
+            {practice && gain > 0 && <span className="gain-stamp">+{gain} on your official</span>}
+          </div>
           <p className="verdict">{result.verdict}</p>
         </div>
         <Key />

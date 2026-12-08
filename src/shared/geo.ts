@@ -190,6 +190,8 @@ export type ScoreResult = {
   extra8?: number[];
   /** Answer parts (islands) of real size that the drawing barely touched, by compass sector from the centre. */
   islandsMissed?: number[];
+  /** Share of the answer's area in the islands listed in islandsMissed. */
+  islandsArea?: number;
 };
 export type Side = { n: number; s: number; e: number; w: number; total: number };
 
@@ -230,6 +232,8 @@ export const scoreDrawing = (drawing: Shape, answer: Shape, inPlace: boolean): S
   }
   // Islands: answer rings of real size (>= 2% of the answer) that the drawing covers < 20% of.
   let islandsMissed: number[] = [];
+  let islandAreas: number[] = [];
+  let islandMasks: Uint8Array[] = [];
   let significant = 0;
   if (t.length > 1) {
     for (const ring of t) {
@@ -243,14 +247,25 @@ export const scoreDrawing = (drawing: Shape, answer: Shape, inPlace: boolean): S
         sy += Math.floor(i / RES) + 0.5;
       }
       if (area >= tArea * 0.02) significant++;
-      if (area >= tArea * 0.02 && area < tArea * 0.6 && hit < area * 0.2) islandsMissed.push(sector(sx / area - gx, sy / area - gy));
+      if (area >= tArea * 0.02 && area < tArea * 0.6 && hit < area * 0.2) {
+        islandsMissed.push(sector(sx / area - gx, sy / area - gy));
+        islandAreas.push(area);
+        islandMasks.push(R);
+      }
     }
     // Only call an island "left out" when the player drew fewer pieces than the map has; a shifted
     // or resized drawing also misses islands, but that's a different mistake.
-    islandsMissed = islandsMissed.slice(0, Math.max(0, significant - drawing.length));
+    const keepN = Math.max(0, significant - drawing.length);
+    islandsMissed = islandsMissed.slice(0, keepN);
+    islandAreas = islandAreas.slice(0, keepN);
+    islandMasks = islandMasks.slice(0, keepN);
+    // the missed sectors describe the mainland; skipped islands are reported on their own
+    for (const R of islandMasks)
+      for (let i = 0; i < R.length; i++)
+        if (R[i] && !A[i]) missed8[sector((i % RES) + 0.5 - gx, Math.floor(i / RES) + 0.5 - gy)]!--;
   }
   const norm = (v: number[]) => v.map((x) => (tArea ? x / tArea : 0));
-  return { iou: uni ? inter / uni : 0, missed, extra, missed8: norm(missed8), extra8: norm(extra8), islandsMissed };
+  return { iou: uni ? inter / uni : 0, missed, extra, missed8: norm(missed8), extra8: norm(extra8), islandsMissed, islandsArea: tArea ? islandAreas.reduce((x, y) => x + y, 0) / tArea : 0 };
 };
 
 /** 0 = north, clockwise in 45° sectors (screen y points south). */
@@ -273,20 +288,27 @@ export const verdict = (r: ScoreResult): string => {
     const side = SIDE_NAME[worst(missedMore ? r.missed : r.extra)];
     return `${lead} ${missedMore ? `You lost a chunk of the ${side}.` : `Too much going on in the ${side}.`}`;
   }
-  // Name the single biggest mistake, in compass terms.
+  // Name the single biggest mistake, in compass terms. Islands lead only when they are the biggest miss.
   const islands = r.islandsMissed ?? [];
+  const islandShare = r.islandsArea ?? 0;
   const s3 = (v: number[]) => v.map((_, i) => v[(i + 7) % 8]! + v[i]! + v[(i + 1) % 8]!);
   const M3 = s3(r.missed8), E3 = s3(r.extra8);
   const m = argmax(M3), e = argmax(E3);
   const mv = M3[m]!, ev = E3[e]!;
-  const totalMissed = r.missed8.reduce((a, b) => a + b, 0), totalExtra = r.extra8.reduce((a, b) => a + b, 0);
+  const totalExtra = r.extra8.reduce((a, b) => a + b, 0);
+  const totalMissed = r.missed8.reduce((a, b) => a + b, 0);
+  const islandWord = islands.length === 1 ? `the island to the ${DIR8[islands[0]!]}` : `${islands.length === 2 ? 'both' : islands.length} islands`;
+  if (islands.length && islandShare >= ev && islandShare >= mv) {
+    return `${lead} ${islands.length === 1 ? `You left out ${islandWord}.` : `You skipped ${islandWord}; the mainland is close.`}`;
+  }
   let detail: string;
-  if (islands.length >= 2) detail = `You skipped ${islands.length} islands, and the ${DIR8[m]} came up short.`;
-  else if (islands.length === 1 && mv < 0.35) detail = `You left out the island to the ${DIR8[islands[0]!]}.`;
-  else if (mv > 0.08 && ev > 0.08 && Math.abs(((m - e + 8) % 8) - 4) <= 1) detail = `Right idea, shifted ${DIR8[e]}: the ${DIR8[m]} edge went missing.`;
-  else if (totalExtra > totalMissed * 1.6) detail = `Drawn too big: the ${DIR8[e]} spilled past the real coast.`;
+  if (mv > 0.08 && ev > 0.08 && Math.abs(((m - e + 8) % 8) - 4) <= 1) detail = `Right idea, drifted ${DIR8[e]}: the ${DIR8[m]} edge went missing.`;
+  else if (totalExtra > totalMissed * 1.6 && ev < totalExtra * 0.6) detail = 'Drawn too big all round.';
+  else if (totalMissed > totalExtra * 1.6 && mv < totalMissed * 0.6) detail = 'Drawn too small all round.';
+  else if (totalExtra > totalMissed * 1.6) detail = ev > 0.25 ? `Way too much ${DIR8[e]}: it spilled well past the real coast.` : `Drawn too big: the ${DIR8[e]} spilled past the real coast.`;
   else if (totalMissed > totalExtra * 1.6) detail = mv > 0.2 ? `The ${DIR8[m]} went missing.` : `Drawn too small, mostly in the ${DIR8[m]}.`;
   else detail = ev >= mv ? `The ${DIR8[e]} bulged out past the coast.` : `The ${DIR8[m]} coast came up short.`;
+  if (islands.length) detail += islands.length === 1 ? ` And ${islandWord} is missing.` : ` And ${islandWord} are missing.`;
   return `${lead} ${detail}`;
 };
 

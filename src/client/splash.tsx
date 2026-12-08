@@ -49,13 +49,26 @@ const Splash = () => {
   const frame = artFrameFor(p.day);
   const cover = cardArt(p.id);
 
+  const yesterday = (where: 'below' | 'beside') =>
+    y && y.players > 0 && y.drawings.length > 0 && (
+        <div className={`card-yesterday y-${where}`}>
+          <MiniComposite px={46} mode={y.mode} answer={y.answer} drawings={y.drawings} />
+          <div>
+            <span className="eyebrow-sm">Yesterday’s crowd drawing</span>
+            <span className="y-name">
+              Reddit’s {y.name} <small className="y-count">· {y.players === 1 ? '1 drawing' : `${y.players} drawings`}</small>
+            </span>
+          </div>
+        </div>
+      );
+
   return (
     <main className="card" style={accentVars(p.day) as CSSProperties}>
       <header className="masthead">
         <span className="brand">Doodle Atlas</span>
         <span className="date">
           <span className="plate-tag">
-            <span className="pt-word">Plate </span>No. {p.number}
+            No. {p.number}
           </span>
           <span className="stamp">
             {stampDay(p.day)}
@@ -93,21 +106,12 @@ const Splash = () => {
               </p>
             )
           )}
+          {yesterday('beside')}
         </div>
       </div>
 
-      {/* Only when yesterday has real drawings; otherwise the slot doesn't exist. */}
-      {y && y.players > 0 && y.drawings.length > 0 && (
-        <div className="card-yesterday">
-          <MiniComposite px={46} mode={y.mode} answer={y.answer} drawings={y.drawings} />
-          <div>
-            <span className="eyebrow-sm">Yesterday’s crowd drawing</span>
-            <span className="y-name">
-              Reddit’s {y.name} <small className="y-count">· {y.players === 1 ? '1 drawing' : `${y.players} drawings`}</small>
-            </span>
-          </div>
-        </div>
-      )}
+      {/* Only when yesterday has real drawings; otherwise the slot doesn't exist. Desktop shows it in the text column. */}
+      {yesterday('below')}
 
       <button className="btn primary wide cta" onClick={play}>
         <span className="cta-label">{played ? `${Math.round(card!.myScore!)}% · See Reddit’s ${p.shape.name}` : `Draw ${p.shape.name}`}</span>

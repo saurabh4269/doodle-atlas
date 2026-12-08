@@ -332,6 +332,14 @@ export const GalleryPanel = ({ init, onClose, onToast, onShare }: { init: InitRe
             return (
               <>
                 <div className={all.length === 1 ? 'gallery-solo' : ''}>{section(all.length === 1 ? 'The first drawing' : 'Every drawing so far', `${all.length} on the wall. Rankings start at ${GALLERY_RANKED}.`, all)}</div>
+                <div className="ghost-wall" aria-label={`${GALLERY_RANKED - all.length} empty frames until rankings start`}>
+                  {Array.from({ length: GALLERY_RANKED - all.length }, (_, i) => (
+                    <div key={i} className="ghost-frame">
+                      <b>#{all.length + i + 1}</b>
+                      <span>{i === 0 ? 'Your friend here?' : 'Empty frame'}</span>
+                    </div>
+                  ))}
+                </div>
                 {onShare && (
                   <button className="btn primary wide" onClick={onShare}>
                     <span>{all.length === 1 ? 'Challenge a friend to draw #2' : 'Challenge a friend to add one'}</span>

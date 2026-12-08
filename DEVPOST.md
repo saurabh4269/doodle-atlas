@@ -34,7 +34,7 @@ One try counts; after that you can practise as much as you like.
 
 ![THE PAPER LIFT, spelled in cut-paper letters. Your shape lifts, the real coast inks in.](devpost/h-lift.png)
 
-Submit, and the server scores your drawing and only then sends back the real outline. Your shape lifts off the page like a cut-paper piece while the real coastline inks itself underneath. Green is overlap, hatching is land you missed, dots are sea you added, and the verdict says where you went wrong ("Right idea, shifted north: the south-west edge went missing.").
+Submit, and the server scores your drawing and only then sends back the real outline. Your shape lifts off the page like a cut-paper piece while the real coastline inks itself underneath. Green is overlap, hatching is land you missed, dots are sea you added, and the verdict says where you went wrong ("Right idea, drifted east: the north-west edge went missing.").
 
 ![Animated: drawing Italy, the paper lift, the 32% reveal, then the Italy card earned](devpost/paper-lift.gif)
 

@@ -46,3 +46,16 @@ test('calendar: plate 2 is Italy on Tue 8 Dec, fill mode; Sunday is boss', () =>
     assert.equal(mode, dow === 0 ? 'boss' : dow >= 4 ? 'blank' : 'fill');
   }
 });
+
+test('the verdict names the biggest mistake, not the islands by default', () => {
+  const main = [...italy].sort((a, b) => b.length - a.length)[0]!;
+  let cx = 0;
+  for (let i = 0; i < main.length; i += 2) cx += main[i]!;
+  cx /= main.length / 2;
+  const eastSpill = mapShape([main], (x, y) => [x > cx ? cx + (x - cx) * 2.4 : x, y]);
+  const v1 = verdict(scoreDrawing(eastSpill, italy, true));
+  assert.match(v1, /east/);
+  assert.doesNotMatch(v1, /^[^.]*\. You skipped/);
+  const mainlandOnly = mapShape([main], (x, y) => [x + 25, y]);
+  assert.match(verdict(scoreDrawing(mainlandOnly, italy, true)), /skipped both islands/);
+});

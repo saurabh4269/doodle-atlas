@@ -1039,6 +1039,9 @@ p {
   padding-top: 10px;
   border-top: var(--hair);
 }
+.card-yesterday.y-beside {
+  display: none;
+}
 .card-yesterday > div {
   display: grid;
 }
@@ -1070,6 +1073,17 @@ p {
     flex: 1;
     padding-top: 4px;
     align-self: center;
+  }
+  .card-yesterday.y-beside {
+    display: flex;
+    margin-top: 18px;
+  }
+  .card-yesterday.y-below {
+    display: none;
+  }
+  /* the art box is portrait here: zoom by height so it stays a close crop, never the whole outline */
+  .card-art .cover-crop {
+    background-size: auto 360%;
   }
   .card .display {
     font-size: clamp(32px, 6.6vw, 50px);
@@ -1218,6 +1232,35 @@ p {
   display: grid;
   gap: 6px;
 }
+.score-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.gain-stamp {
+  padding: 5px 10px 4px;
+  background: var(--pencil);
+  color: var(--stock);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 1px 2px 0 rgba(23, 63, 64, 0.22);
+  transform: rotate(-4deg);
+}
+.story-score.animate .gain-stamp {
+  opacity: 0;
+  animation: stamp-in 260ms 900ms cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+}
+@keyframes stamp-in {
+  0% { opacity: 0; transform: rotate(-12deg) scale(1.6); }
+  100% { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-score.animate .gain-stamp { animation: none; opacity: 1; }
+}
 .story-score.animate .score {
   opacity: 0;
   animation: fade-in 150ms 480ms ease-out forwards;
@@ -1364,6 +1407,26 @@ p {
   }
 }
 
+.ghost-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, calc(50% - 6px)), 1fr));
+  gap: 12px;
+}
+.ghost-frame {
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  text-align: center;
+  border: 2px dashed color-mix(in srgb, var(--petrol) 35%, transparent);
+  color: var(--muted);
+  font-size: 14px;
+}
+.ghost-frame b {
+  font-family: var(--display);
+  font-size: 28px;
+  color: color-mix(in srgb, var(--petrol) 45%, transparent);
+}
 .gallery-solo .gallery-grid {
   grid-template-columns: 1fr;
 }
