@@ -125,12 +125,9 @@ export const MiniComposite = ({ px, mode, answer, drawings }: { px: number; mode
 
 // ---------- crowd composite ----------
 
-type Layers = { wash: boolean; truth: boolean; mine: boolean };
-
 export const CrowdPanel = ({ init, px, official, autoplay = false, onClose, onGallery, onShare }: { init: InitResponse; px: number; official: number | null; autoplay?: boolean; onClose: () => void; onGallery: () => void; onShare?: () => void }) => {
   const [data, setData] = useState<CrowdResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [layers, setLayers] = useState<Layers>({ wash: true, truth: true, mine: true });
   const [playing, setPlaying] = useState(false);
   const [played, setPlayed] = useState(false);
   const handle = useRef<ReplayHandle | null>(null);
@@ -159,10 +156,10 @@ export const CrowdPanel = ({ init, px, official, autoplay = false, onClose, onGa
     const ctx = setupCanvas(cv, size);
     const v: View = frameFor(init.mode, prepared.answer, size);
     paintBase(ctx);
-    if (layers.wash) composite(ctx, prepared.drawings, v, size, { acetate: true });
-    if (layers.truth) inkOn(ctx, prepared.answer, v, 1, 1.6);
-    if (layers.mine && prepared.mine) prepared.mine.forEach((r, i) => pencil(ctx, r, v, { close: true, width: 2.2, dash: [7, 5], seed: i + 1 }));
-  }, [prepared, layers, size, init.mode, playing]);
+    composite(ctx, prepared.drawings, v, size, { acetate: true });
+    inkOn(ctx, prepared.answer, v, 1, 1.6);
+    if (prepared.mine) prepared.mine.forEach((r, i) => pencil(ctx, r, v, { close: true, width: 2.2, dash: [7, 5], seed: i + 1 }));
+  }, [prepared, size, init.mode, playing]);
 
   function paintBase(ctx: CanvasRenderingContext2D) {
     paper(ctx, size, init.mode !== 'fill');
@@ -192,8 +189,6 @@ export const CrowdPanel = ({ init, px, official, autoplay = false, onClose, onGa
     }
   });
 
-  const toggle = (k: keyof Layers) => setLayers((l) => ({ ...l, [k]: !l[k] }));
-
   return (
     <Panel title={<>Reddit’s {init.name}</>} onClose={onClose}>
       {err && <p className="muted">Couldn’t load the crowd map. {err}</p>}
@@ -203,22 +198,20 @@ export const CrowdPanel = ({ init, px, official, autoplay = false, onClose, onGa
           <p className="lede">{crowdCaption(data.players, data.sampled)}</p>
           <div className="sheet crowd-sheet" style={{ width: size, height: size }}>
             <canvas ref={ref} className="sheet-layer" role="img" aria-label={`Composite of ${data.sampled} drawings of ${init.name}`} />
-            {REPLAY_ON && data.drawings.length > 0 && (
-              <button className="watch-btn" onClick={playing ? () => handle.current?.stop() : watch} aria-pressed={playing}>
-                {playing ? '■ Stop' : played ? '↻ Watch again' : '▶ Watch Reddit draw'}
-              </button>
-            )}
           </div>
+          {REPLAY_ON && data.drawings.length > 0 && (
+            <button className="watch-btn" onClick={playing ? () => handle.current?.stop() : watch} aria-pressed={playing}>
+              {playing ? '■ Stop' : played ? '↻ Watch again' : '▶ Watch Reddit draw'}
+            </button>
+          )}
           {REPLAY_ON && (playing || played) && prepared && <p className="small muted replay-note">{replayNote(prepared.drawings.length, prepared.timings.filter(Boolean).length, prepared.sped)}</p>}
-          <div className="layer-toggles" role="group" aria-label="Layers">
-            <button aria-pressed={layers.wash} onClick={() => toggle('wash')}><i className="sw sw-wash" />Crowd</button>
-            <button aria-pressed={layers.truth} onClick={() => toggle('truth')}><i className="sw sw-ink" />Real</button>
-            {prepared?.mine && (
-              <button aria-pressed={layers.mine} onClick={() => toggle('mine')}><i className="sw sw-pencil" />{official !== null ? `Yours · official ${pct(official)}` : 'Yours'}</button>
-            )}
-          </div>
+          <p className="map-legend" aria-label="Map key">
+            <span><i className="sw sw-wash" />Crowd</span>
+            <span><i className="sw sw-ink" />Real coast</span>
+            {prepared?.mine && <span><i className="sw sw-pencil" />{official !== null ? `Yours · ${pct(official)}` : 'Yours'}</span>}
+          </p>
           <p className="small muted">
-            Darker ink means more people drew there{data.players >= 2 ? '; the line is where at least half agree' : ''}.
+            Darker ink means more people drew there.
             {prepared?.mine && official !== null ? ` Includes your official ${pct(official)} drawing.` : ''}
           </p>
           {data.avg !== null && (
@@ -227,12 +220,12 @@ export const CrowdPanel = ({ init, px, official, autoplay = false, onClose, onGa
             </p>
           )}
           <button className="btn primary wide" onClick={onGallery}>
-            <span>Gallery and Hall of Shame</span>
+            <span>{data.players >= GALLERY_RANKED ? 'Gallery and Hall of Shame' : 'See the gallery'}</span>
             <Arrow />
           </button>
           {data.players < 10 && onShare && (
             <button className="btn outline wide" onClick={onShare}>
-              Thin crowd. Challenge a friend to add a drawing
+              Thin crowd: challenge a friend →
             </button>
           )}
         </>

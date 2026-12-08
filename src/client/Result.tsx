@@ -146,13 +146,14 @@ const CrowdPrint = ({ init, width }: { init: InitResponse; width: number }) => {
       {data.drawings.length > 0 ? (
         <div className="print-wrap bleed">
           <canvas ref={ref} className="crowd-print" role="img" aria-label={`${data.sampled} drawings of ${init.name} stacked`} />
-          {REPLAY_ON && (
-            <button className="watch-btn" onClick={playing ? () => handle.current?.stop() : watch} aria-pressed={playing}>
-              {playing ? '■ Stop' : played ? '↻ Watch again' : '▶ Watch Reddit draw'}
-            </button>
-          )}
         </div>
-      ) : (
+      ) : null}
+      {data.drawings.length > 0 && REPLAY_ON ? (
+        <button className="watch-btn" onClick={playing ? () => handle.current?.stop() : watch} aria-pressed={playing}>
+          {playing ? '■ Stop' : played ? '↻ Watch again' : '▶ Watch Reddit draw'}
+        </button>
+      ) : null}
+      {data.drawings.length > 0 ? null : (
         <div className="crowd-empty" style={{ width, height: Math.round(width * 0.6) }}>
           <p>No drawings yet. Be the first layer.</p>
         </div>

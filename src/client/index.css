@@ -242,8 +242,7 @@ p {
 .btn:focus-visible,
 .link:focus-visible,
 .icon-btn:focus-visible,
-.back-btn:focus-visible,
-.layer-toggles button:focus-visible {
+.back-btn:focus-visible {
   outline: 2px solid var(--pencil);
   outline-offset: 3px;
 }
@@ -735,26 +734,19 @@ p {
 .crowd-sheet {
   margin: 2px 0 0;
 }
-.layer-toggles {
+.map-legend {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
 }
-.layer-toggles button {
+.map-legend span {
   display: inline-flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
-  border: 1.5px solid var(--petrol);
-  background: transparent;
-  padding: 0 14px;
-  min-height: 40px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 15px;
-}
-.layer-toggles button[aria-pressed='false'] {
-  opacity: 0.45;
-  text-decoration: line-through;
+  white-space: nowrap;
 }
 .sw {
   display: inline-block;
@@ -1541,16 +1533,20 @@ p {
   display: block;
 }
 .watch-btn {
-  position: absolute;
-  left: 20px;
-  bottom: 12px;
-  padding: 8px 14px;
+  align-self: flex-start;
+  justify-self: start;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
   font: 600 15px/1 'DM Sans Variable', system-ui, sans-serif;
+  white-space: nowrap;
   color: var(--stock);
   background: var(--petrol);
   border: 0;
   border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(23, 63, 64, 0.35);
+  box-shadow: 0 2px 8px rgba(23, 63, 64, 0.25);
   cursor: pointer;
 }
 .watch-btn[aria-pressed='true'] {
