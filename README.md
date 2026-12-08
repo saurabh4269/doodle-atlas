@@ -9,6 +9,7 @@ A daily Devvit game for Reddit's Game of the Day hackathon. Each day there is on
 - Subreddit (public demo): https://www.reddit.com/r/DoodleAtlas/
 - Demo post (today, #2 Italy, pinned): https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/
 - Earlier day (#1 France): https://www.reddit.com/r/DoodleAtlas/comments/1yg0s83/
+- Source code: https://github.com/saurabh4269/doodle-atlas
 - Development subreddit: https://www.reddit.com/r/doodle_atlas_dev/
 
 Real screenshots from r/DoodleAtlas at phone width (390 px). The numbers are from the first real play there, so the crowd is one drawing:

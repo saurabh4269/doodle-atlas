@@ -31,9 +31,9 @@ Paste-ready fields for the Devpost form. Every number here is real: player count
 
 Doodle Atlas
 
-## Tagline (≤ 200 characters; this one is 145)
+## Tagline
 
-Draw today's country or US state from memory, then see Reddit's version: every drawing stacked like tracing paper, replayed at real pencil speed.
+Draw the world from memory. Reddit is watching.
 
 ## Links
 
@@ -45,7 +45,7 @@ Draw today's country or US state from memory, then see Reddit's version: every d
 | Earlier day (No. 1 France, archive plate) | https://www.reddit.com/r/DoodleAtlas/comments/1yg0s83/ |
 {texas_row}
 | Development subreddit | https://www.reddit.com/r/doodle_atlas_dev/ |
-| Public repository | TBD (placeholder: not pushed yet) |
+| Public repository | https://github.com/saurabh4269/doodle-atlas |
 | Video | TBD |
 
 ## Thumbnail and gallery images (upload order)

@@ -1,6 +1,6 @@
 # Doodle Atlas
 
-**Tagline:** Draw today's place from memory, then see what Reddit, all together, thinks it looks like.
+**Tagline:** Draw the world from memory. Reddit is watching.
 
 ## Links
 
@@ -9,6 +9,7 @@
 - Demo post (today, No. 2 Italy, pinned): https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/
 - Earlier day (No. 1 France): https://www.reddit.com/r/DoodleAtlas/comments/1yg0s83/
 - Development subreddit: https://www.reddit.com/r/doodle_atlas_dev/
+- Source code: https://github.com/saurabh4269/doodle-atlas
 - A new place is posted daily at 00:01 UTC (scheduler, with automatic backups) and pinned, so the subreddit always opens on today's place.
 
 > Story images live in `devpost/` (Steam-style cut-paper headers, real-screen strips and a GIF). Every phone screen in them is a real screenshot of Doodle Atlas (v0.0.17–0.0.21) on r/DoodleAtlas. Upload them in this order when pasting the story into Devpost.
