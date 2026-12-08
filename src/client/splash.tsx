@@ -3,68 +3,72 @@ import './index.css';
 import { context, requestExpandedMode } from '@devvit/web/client';
 import { StrictMode, useEffect, useState, type MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { InitResponse } from '../shared/api';
-import { formatTime, isDayKey, prettyDay, puzzleFor, todayKey } from '../shared/puzzle';
+import type { CardResponse } from '../shared/api';
+import { isDayKey, kindLabel, MODE_LABEL, prettyDay, puzzleFor, todayKey } from '../shared/day';
 import { api } from './lib';
-import { Tile } from './Tile';
+import { MiniComposite } from './Panels';
+import { Compass } from './Sheet';
 
 const postDay = (): string => {
-  const data = context?.postData as { dayKey?: unknown } | undefined;
-  return isDayKey(data?.dayKey) ? data.dayKey : todayKey();
+  const data = context?.postData as { day?: unknown } | undefined;
+  return isDayKey(data?.day) ? data.day : todayKey();
 };
 
-export const Splash = () => {
-  const day = postDay();
-  const puzzle = puzzleFor(day);
-  const [info, setInfo] = useState<InitResponse | null>(null);
+const Splash = () => {
+  const p = puzzleFor(postDay());
+  const [card, setCard] = useState<CardResponse | null>(null);
 
   useEffect(() => {
-    api<InitResponse>('/api/init').then(setInfo).catch(() => setInfo(null));
+    api<CardResponse>('/api/card').then(setCard).catch(() => setCard(null));
   }, []);
 
   const play = (e: MouseEvent<HTMLButtonElement>) => requestExpandedMode(e.nativeEvent, 'game');
+  const y = card?.yesterday;
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen gap-3 px-4 py-3 bg-[#0b1416] text-white">
-      <div className="flex items-center gap-4 w-full max-w-sm">
-        <div className="grid grid-cols-5 gap-[3px] w-24 shrink-0" aria-hidden="true">
-          {puzzle.start.map((up, i) => (
-            <Tile key={i} up={up} small disabled />
-          ))}
-        </div>
-        <div className="flex flex-col gap-1 min-w-0">
-          <p className="text-xs uppercase tracking-widest text-[#ff8b60]">
-            Daily puzzle #{puzzle.number} · {prettyDay(day)}
-          </p>
-          <h1 className="text-2xl font-extrabold leading-tight">Upvote Grid</h1>
-          <p className="text-sm text-gray-300 leading-snug">
-            Tap a tile to flip it and its neighbours. Turn every tile into an upvote.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex gap-2 text-xs text-gray-300">
-        <span className="rounded-full bg-white/10 px-3 py-1">Par {puzzle.par}</span>
-        <span className="rounded-full bg-white/10 px-3 py-1">
-          {info ? `${info.solvers} solved` : '…'}
+    <main className="card">
+      <header className="masthead">
+        <span className="brand">Mental Map</span>
+        <span className="plate">
+          No. {p.number} · {prettyDay(p.day)}
         </span>
-        {info?.leaderboard[0] && (
-          <span className="rounded-full bg-white/10 px-3 py-1 truncate max-w-[45%]">
-            🥇 u/{info.leaderboard[0].username}
-          </span>
-        )}
+      </header>
+
+      <div className="card-body">
+        <div className="card-frame" aria-hidden="true">
+          <Compass size={34} />
+          <span className="frame-q">?</span>
+        </div>
+        <div className="card-copy">
+          <h1 className="display">
+            Draw <em>{p.shape.name}</em> from memory
+          </h1>
+          <p className="small muted">
+            {kindLabel(p.shape)} · <span className={`chip chip-${p.mode}`}>{MODE_LABEL[p.mode].title}</span>
+          </p>
+          <p className="small">
+            {!card
+              ? ' '
+              : card.players === 0
+                ? 'Nobody has drawn it yet. Be the first.'
+                : `${card.players} drew it${card.avg !== null ? ` · Reddit's average ${Math.round(card.avg)}%` : ''}`}
+          </p>
+        </div>
       </div>
 
-      <button
-        type="button"
-        onClick={play}
-        className="rounded-full bg-[#ff4500] hover:bg-[#e03d00] active:scale-95 transition px-8 h-11 font-bold text-base cursor-pointer"
-      >
-        {info?.mine
-          ? `Solved in ${info.mine.moves} · ${formatTime(info.mine.seconds)} · Play again`
-          : 'Play today’s grid'}
+      <button className="btn primary wide" onClick={play}>
+        {card?.myScore != null ? `You: ${Math.round(card.myScore)}% · See Reddit's ${p.shape.name} →` : 'Draw it →'}
       </button>
-    </div>
+
+      {y && y.players > 0 && (
+        <div className="card-yesterday">
+          <MiniComposite px={56} mode={y.mode} answer={y.answer} drawings={y.drawings} />
+          <p className="small muted">
+            Yesterday, {y.players} of you drew <em>{y.name}</em> like this.
+          </p>
+        </div>
+      )}
+    </main>
   );
 };
 

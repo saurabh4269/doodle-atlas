@@ -20,7 +20,9 @@
   "permissions": {
     "redis": true,
     "reddit": {
-      "asUser": ["SUBMIT_COMMENT"]
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
     }
   },
   "menu": {
@@ -31,6 +33,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Post a past Mental Map day",
+        "description": "Archive or backfill a plate",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-day"
       }
     ]
   },
@@ -38,7 +47,7 @@
     "tasks": {
       "daily-post": {
         "endpoint": "/internal/scheduler/daily-post",
-        "cron": "5 0 * * *"
+        "cron": "1 0 * * *"
       }
     }
   },
@@ -48,5 +57,8 @@
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build"
+  },
+  "forms": {
+    "postDayForm": "/internal/forms/post-day"
   }
 }

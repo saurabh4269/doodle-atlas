@@ -1,527 +1,422 @@
 import './index.css';
 
-import {
-  canRunAsUser,
-  showLoginPrompt,
-  showShareSheet,
-  showToast,
-} from '@devvit/web/client';
-import {
-  StrictMode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MouseEvent,
-} from 'react';
+import { showLoginPrompt } from '@devvit/web/client';
+import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type {
-  InitResponse,
-  LeaderboardEntry,
-  ShareResponse,
-  SolveResponse,
-} from '../shared/api';
-import {
-  formatTime,
-  isSolved,
-  neighbours,
-  press,
-  prettyDay,
-  puzzleFor,
-  shareLine,
-  type Grid,
-} from '../shared/puzzle';
-import { api, clock, storage } from './lib';
-import { Tile } from './Tile';
+import type { InitResponse, Reveal, SubmitResponse } from '../shared/api';
+import { MODE_LABEL, prettyDay } from '../shared/day';
+import { simplifyRing, unpack, type Shape } from '../shared/geo';
+import { api, storage } from './lib';
+import { Sheet, type RevealData } from './Sheet';
+import { answerOnDrawing } from './render';
+import { buzz, sound } from './sound';
+import { AtlasPanel, CommentSheet, CrowdPanel, GalleryPanel, MiniComposite, MiniSheet } from './Panels';
 
-const HELP_SEEN_KEY = 'upvote-grid:help-seen';
+type Overlay = null | 'crowd' | 'gallery' | 'atlas' | 'comment';
+type Phase = 'loading' | 'error' | 'draw' | 'sending' | 'reveal';
 
-const useTimer = (running: boolean, startedAt: number | null) => {
-  const [now, setNow] = useState(() => Date.now());
+const useSheetSize = () => {
+  const calc = () => {
+    const w = Math.min(window.innerWidth - 24, 560);
+    const h = window.innerHeight - 250; // room for header + controls
+    return Math.max(260, Math.floor(Math.min(w, Math.max(h, 300))));
+  };
+  const [px, setPx] = useState(calc);
   useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(id);
-  }, [running]);
-  return startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
-};
-
-const Leaderboard = ({
-  rows,
-  me,
-  solvers,
-}: {
-  rows: LeaderboardEntry[];
-  me: string | null;
-  solvers: number;
-}) => (
-  <div className="w-full">
-    <div className="flex justify-between text-xs uppercase tracking-widest text-gray-400 mb-2">
-      <span>Today’s leaderboard</span>
-      <span>{solvers} solved</span>
-    </div>
-    {rows.length === 0 ? (
-      <p className="text-sm text-gray-400">Nobody has solved it yet. Be first!</p>
-    ) : (
-      <ol className="flex flex-col gap-1">
-        {rows.map((r) => (
-          <li
-            key={r.username}
-            className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${
-              r.username === me ? 'bg-[#ff4500]/20 ring-1 ring-[#ff4500]/60' : 'bg-white/5'
-            }`}
-          >
-            <span className="w-6 text-gray-400 tabular-nums">
-              {r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank}
-            </span>
-            <span className="flex-1 truncate">u/{r.username}</span>
-            <span className="tabular-nums text-gray-300">{r.moves} taps</span>
-            <span className="tabular-nums text-gray-400 w-12 text-right">
-              {formatTime(r.seconds)}
-            </span>
-          </li>
-        ))}
-      </ol>
-    )}
-  </div>
-);
-
-const HowToPlay = ({ onClose }: { onClose: () => void }) => {
-  const demo: Grid = [true, false, true, true, false, true, true, false, true];
-  return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-sm rounded-2xl bg-[#1a282d] p-5 flex flex-col gap-4 shadow-2xl">
-        <h2 className="text-xl font-extrabold">How to play</h2>
-        <div className="flex gap-4 items-center">
-          <div className="grid grid-cols-3 gap-1 w-20 shrink-0" aria-hidden="true">
-            {demo.map((up, i) => (
-              <Tile key={i} up={up} small disabled highlight={[1, 3, 4, 5, 7].includes(i)} />
-            ))}
-          </div>
-          <p className="text-sm text-gray-200 leading-relaxed">
-            Tapping a tile flips it <b>and</b> the tiles above, below, left and right of it.
-            Upvotes become downvotes and back again.
-          </p>
-        </div>
-        <ul className="text-sm text-gray-300 flex flex-col gap-1.5 list-disc pl-5">
-          <li>Goal: every tile shows an orange upvote.</li>
-          <li>
-            <b>Par</b> is the fewest taps that can solve today’s grid. Can you match it?
-          </li>
-          <li>Fewer taps rank higher; time breaks ties.</li>
-          <li>A new grid drops every day at 00:05 UTC. Solve daily to grow your streak 🔥</li>
-        </ul>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-full bg-[#ff4500] hover:bg-[#e03d00] h-11 font-bold cursor-pointer"
-        >
-          Let’s flip
-        </button>
-      </div>
-    </div>
-  );
-};
-
-export const App = () => {
-  const [info, setInfo] = useState<InitResponse | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const puzzle = useMemo(() => (info ? puzzleFor(info.dayKey) : null), [info]);
-
-  const [grid, setGrid] = useState<Grid>([]);
-  const [moves, setMoves] = useState<number[]>([]);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [finishedSeconds, setFinishedSeconds] = useState<number | null>(null);
-  const [hover, setHover] = useState<number | null>(null);
-  const [showHelp, setShowHelp] = useState(false);
-  const [result, setResult] = useState<SolveResponse | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [confirmShare, setConfirmShare] = useState(false);
-  const [sharing, setSharing] = useState(false);
-  const [shared, setShared] = useState(false);
-  const [showBoard, setShowBoard] = useState(false);
-
-  const solved = grid.length > 0 && isSolved(grid);
-  const resultRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (solved) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [solved]);
-  const elapsed = useTimer(startedAt !== null && !solved, startedAt);
-  const seconds = finishedSeconds ?? elapsed;
-
-  const applyInit = useCallback((data: InitResponse) => {
-    setInfo(data);
-    setShared(data.mine?.shared ?? false);
-    setGrid(puzzleFor(data.dayKey).start);
-    if (!storage.get(HELP_SEEN_KEY)) setShowHelp(true);
+    const on = () => setPx(calc());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
   }, []);
-  const failInit = useCallback(
-    (e: unknown) => setLoadError(e instanceof Error ? e.message : 'Failed to load'),
-    []
-  );
-  const fetchInit = useCallback(
-    () => api<InitResponse>('/api/init').then(applyInit, failInit),
-    [applyInit, failInit]
-  );
+  return px;
+};
+
+const pct = (n: number) => `${Math.round(n)}%`;
+
+const App = () => {
+  const px = useSheetSize();
+  const [init, setInit] = useState<InitResponse | null>(null);
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [strokes, setStrokes] = useState<number[][]>([]);
+  const [result, setResult] = useState<Reveal | null>(null);
+  const [stage, setStage] = useState<'ink' | 'tint' | 'stamp' | null>(null);
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [ghost, setGhost] = useState(() => storage.get('mm:drew') !== '1');
+  const [soundOn, setSoundOn] = useState(sound.on);
+  const [practice, setPractice] = useState(false);
+  const [commented, setCommented] = useState(false);
+
+  const load = useCallback(() => {
+    api<InitResponse>('/api/init')
+      .then((data) => {
+        setInit(data);
+        setCommented(data.commented);
+        if (data.mine) {
+          setResult(data.mine);
+          setPhase('reveal');
+        } else {
+          const saved = storage.get(`mm:strokes:${data.day}`);
+          if (saved) {
+            try {
+              setStrokes(JSON.parse(saved) as number[][]);
+            } catch {
+              // ignore a corrupt draft
+            }
+          }
+          setPhase('draw');
+        }
+      })
+      .catch((e: Error) => {
+        setError(e.message);
+        setPhase('error');
+      });
+  }, []);
+
+  useEffect(load, [load]);
+  const retry = () => {
+    setPhase('loading');
+    load();
+  };
 
   useEffect(() => {
-    void fetchInit();
-  }, [fetchInit]);
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
 
-  const load = () => {
-    setLoadError(null);
-    void fetchInit();
+  const nb: Shape[] = useMemo(() => (init?.neighbours ?? []).map((n) => unpack(n.p)), [init]);
+
+  const reveal: RevealData | null = useMemo(() => {
+    if (!result || !init) return null;
+    const drawing = unpack(result.drawing);
+    return { drawing, answer: answerOnDrawing(init.mode, unpack(result.answer), drawing) };
+  }, [result, init]);
+
+  const changeStrokes = (next: number[][]) => {
+    setStrokes(next);
+    if (init) storage.set(`mm:strokes:${init.day}`, JSON.stringify(next));
   };
 
-  const restart = () => {
-    if (!puzzle) return;
-    setGrid(puzzle.start);
-    setMoves([]);
-    setStartedAt(null);
-    setFinishedSeconds(null);
-    setResult(null);
-    setSaveError(null);
-  };
-
-  const submit = async (finalMoves: number[], secs: number) => {
-    if (!info) return;
-    if (!info.username) return; // logged out: the result card offers login instead
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const res = await api<SolveResponse>('/api/solve', {
-        dayKey: info.dayKey,
-        moves: finalMoves,
-        seconds: secs,
+  const submit = () => {
+    if (!init || !strokes.length) return;
+    sound.tock();
+    buzz(10);
+    setPhase('sending');
+    const drawing = strokes.map((r) => {
+      const pts: [number, number][] = [];
+      for (let i = 0; i < r.length; i += 2) pts.push([r[i]!, r[i + 1]!]);
+      return simplifyRing(pts);
+    });
+    const send = () => api<SubmitResponse>('/api/submit', { day: init.day, drawing });
+    send()
+      .catch(() => send())
+      .then((res) => {
+        storage.set(`mm:strokes:${init.day}`, '');
+        setStage(null);
+        setResult(res);
+        setPhase('reveal');
+        if (res.counted) setPractice(false);
+      })
+      .catch((e: Error) => {
+        setToast(e.message || 'The post office lost your map. Try again.');
+        setPhase('draw');
       });
-      setResult(res);
-      setInfo({ ...info, mine: res.mine, solvers: res.solvers, leaderboard: res.leaderboard, stats: res.stats });
-      setShared(res.mine.shared);
-    } catch (e) {
-      setSaveError(e instanceof Error ? e.message : 'Could not save your score');
-    } finally {
-      setSaving(false);
+  };
+
+  const onStage = useCallback((s: 'ink' | 'tint' | 'stamp') => {
+    setStage(s);
+    if (s === 'stamp') {
+      sound.stamp();
+      buzz([12, 40, 18]);
     }
+  }, []);
+
+  const open = (o: Overlay) => {
+    setOverlay(o);
+    window.scrollTo({ top: 0 });
   };
 
-  const tap = (i: number) => {
-    if (solved || !puzzle) return;
-    const next = press(grid, i);
-    const nextMoves = [...moves, i];
-    const start = startedAt ?? clock();
-    if (startedAt === null) setStartedAt(start);
-    setGrid(next);
-    setMoves(nextMoves);
-    if (isSolved(next)) {
-      const secs = Math.max(1, Math.round((clock() - start) / 1000));
-      setFinishedSeconds(secs);
-      void submit(nextMoves, secs);
-    }
+  const practiceAgain = () => {
+    setPractice(true);
+    setResult(null);
+    setStage(null);
+    setStrokes([]);
+    setPhase('draw');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const undo = () => {
-    if (solved || moves.length === 0) return;
-    const last = moves[moves.length - 1]!;
-    setGrid(press(grid, last));
-    setMoves(moves.slice(0, -1));
-  };
-
-  const shareText =
-    info && puzzle
-      ? shareLine(
-          puzzle.number,
-          puzzle.par,
-          info.mine?.moves ?? moves.length,
-          info.mine?.seconds ?? seconds
-        )
-      : '';
-
-  const postComment = async (e: MouseEvent<HTMLButtonElement>) => {
-    if (!info) return;
-    setSharing(true);
-    try {
-      // Experimental client check that the user granted the comment scope.
-      const allowed = await canRunAsUser(e.nativeEvent).catch(() => true);
-      if (!allowed) {
-        showToast('Comment permission was not granted, so nothing was posted.');
-        return;
-      }
-      await api<ShareResponse>('/api/share', { dayKey: info.dayKey });
-      setShared(true);
-      showToast('Posted to the comments!');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not post the comment');
-    } finally {
-      setSharing(false);
-      setConfirmShare(false);
-    }
-  };
-
-  if (loadError) {
+  if (phase === 'loading' || !init) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-3 bg-[#0b1416] text-white p-6 text-center">
-        <p className="text-lg font-bold">The grid didn’t load</p>
-        <p className="text-sm text-gray-400">{loadError}</p>
-        <button type="button" onClick={load} className="rounded-full bg-[#ff4500] px-6 h-10 font-bold cursor-pointer">
-          Try again
-        </button>
-      </div>
+      <main className="page center">
+        {phase === 'error' ? (
+          <div className="stack center-text">
+            <p className="display-md">The map got soggy.</p>
+            <p className="muted">{error}</p>
+            <button className="btn primary" onClick={retry}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          <div className="unfold">
+            <div className="unfold-sheet" />
+            <p className="muted italic">Unfolding the map…</p>
+          </div>
+        )}
+      </main>
     );
   }
 
-  if (!info || !puzzle) {
+  const mode = MODE_LABEL[init.mode];
+  const showResult = phase === 'reveal' && result && (stage === 'stamp' || stage === null);
+  const firstTime = ghost && phase === 'draw' && strokes.length === 0;
+  const officialScore = init.mine?.score ?? (result?.counted ? result.score : null);
+
+  // Full-screen panels replace the page (one scroll container, no stacked scroll).
+  const toastEl = toast && (
+    <div className="toast" role="status">
+      {toast}
+    </div>
+  );
+  if (overlay === 'crowd' && result) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#0b1416] text-gray-400">
-        Shuffling today’s grid…
-      </div>
+      <>
+        <CrowdPanel init={init} px={px} onClose={() => open(null)} onGallery={() => open('gallery')} />
+        {toastEl}
+      </>
     );
   }
-
-  const highlighted = hover !== null && !solved ? neighbours(hover) : [];
-  const downCount = grid.filter((g) => !g).length;
-  const delta = moves.length - puzzle.par;
+  if (overlay === 'gallery') {
+    return (
+      <>
+        <GalleryPanel init={init} onClose={() => open('crowd')} onToast={setToast} />
+        {toastEl}
+      </>
+    );
+  }
+  if (overlay === 'atlas') return <AtlasPanel init={init} px={px} onClose={() => open(null)} />;
 
   return (
-    <div className="min-h-screen bg-[#0b1416] text-white flex flex-col items-center px-4 py-4 gap-4">
-      {showHelp && (
-        <HowToPlay
-          onClose={() => {
-            storage.set(HELP_SEEN_KEY, '1');
-            setShowHelp(false);
+    <main className="page">
+      <header className="masthead">
+        <span className="brand">Mental Map</span>
+        <span className="plate">
+          No. {init.number} · {prettyDay(init.day)}
+          {!init.isToday && <em> · archive</em>}
+        </span>
+        <button
+          className="icon-btn"
+          aria-label={soundOn ? 'Sound on' : 'Sound off'}
+          aria-pressed={soundOn}
+          onClick={() => setSoundOn(sound.toggle())}
+        >
+          {soundOn ? '♪' : '♪̸'}
+        </button>
+      </header>
+
+      <section className="title-block">
+        <h1 className="display">
+          {phase === 'reveal' ? 'This is' : 'Draw'} <em>{init.name}</em>
+          {phase === 'reveal' ? '' : ' from memory'}
+        </h1>
+        <p className="sub">
+          <span className={`chip chip-${init.mode}`}>{mode.title}</span>
+          <span className="muted">{practice ? 'Practice round: it won’t count.' : mode.blurb}</span>
+        </p>
+      </section>
+
+      <div className="sheet-wrap" style={{ width: px }}>
+        <Sheet
+          px={px}
+          nb={nb}
+          strokes={phase === 'reveal' ? [] : strokes}
+          onStrokes={changeStrokes}
+          locked={phase !== 'draw'}
+          ghost={firstTime}
+          onFirstTouch={() => {
+            if (ghost) {
+              setGhost(false);
+              storage.set('mm:drew', '1');
+            }
           }}
+          onTooSmall={() => setToast('Bigger! Draw the whole outline in one go.')}
+          reveal={phase === 'reveal' ? reveal : null}
+          instant={stage === 'stamp'}
+          onRevealStage={onStage}
+        />
+        {phase === 'reveal' && result && (stage === 'stamp' || stage === null) && (
+          <div className={`stamp ${result.score >= 80 ? 'gilt' : ''}`} aria-live="polite">
+            <span className="stamp-num">{pct(result.score)}</span>
+            <span className="stamp-cap">{result.counted || init.mine ? 'match' : 'practice'}</span>
+          </div>
+        )}
+        {phase === 'reveal' && (stage === 'tint' || stage === 'stamp' || stage === null) && (
+          <div className="legend" aria-hidden="true">
+            <span><i className="sw sw-pencil" />your line</span>
+            <span><i className="sw sw-ink" />the real {init.name}</span>
+            <span><i className="sw sw-miss" />missed</span>
+          </div>
+        )}
+        {firstTime && <p className="hint first">Draw the outline in one go. Lift to close it.</p>}
+        {phase === 'sending' && <div className="sending">Inking…</div>}
+      </div>
+
+      {(phase === 'draw' || phase === 'sending') && (
+        <>
+          <div className="controls">
+            <button className="btn ghost-btn" disabled={!strokes.length || phase !== 'draw'} onClick={() => changeStrokes(strokes.slice(0, -1))}>
+              Undo
+            </button>
+            <button className="btn ghost-btn" disabled={!strokes.length || phase !== 'draw'} onClick={() => changeStrokes([])}>
+              Clear
+            </button>
+            <button className="btn primary grow" disabled={!strokes.length || phase !== 'draw'} onClick={submit}>
+              {phase === 'sending' ? 'Inking…' : practice ? 'Check practice' : 'Submit drawing'}
+            </button>
+          </div>
+          <p className="hint">
+            {strokes.length === 0
+              ? `No peeking: the real outline only comes back after you submit.`
+              : `Islands? Add another stroke (${strokes.length}/8). Happy? Submit.`}
+          </p>
+        </>
+      )}
+
+      {showResult && result && (
+        <ResultCard
+          init={init}
+          result={result}
+          practice={!result.counted && !init.mine && result.saved}
+          officialScore={officialScore}
+          commented={commented}
+          onCrowd={() => open('crowd')}
+          onAtlas={() => open('atlas')}
+          onComment={() => setOverlay('comment')}
+          onPractice={practiceAgain}
         />
       )}
 
-      <header className="w-full max-w-md flex items-start justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-widest text-[#ff8b60]">
-            #{puzzle.number} · {prettyDay(info.dayKey)}
-          </p>
-          <h1 className="text-2xl font-extrabold leading-tight">Upvote Grid</h1>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setShowBoard((s) => !s)}
-            className="rounded-full bg-white/10 hover:bg-white/20 px-3 h-9 text-sm cursor-pointer"
-          >
-            🏆 {info.solvers}
-          </button>
-          <button
-            type="button"
-            aria-label="How to play"
-            onClick={() => setShowHelp(true)}
-            className="rounded-full bg-white/10 hover:bg-white/20 w-9 h-9 text-sm font-bold cursor-pointer"
-          >
-            ?
-          </button>
-        </div>
-      </header>
-
-      {!info.isToday && (
-        <p className="w-full max-w-md rounded-lg bg-[#7193ff]/15 text-[#b9c9ff] text-xs px-3 py-2">
-          This is the grid from {prettyDay(info.dayKey)}. Scores still count on its leaderboard,
-          but only today’s grid grows your streak.
-        </p>
-      )}
-
-      {info.mine && !result && (
-        <p className="w-full max-w-md rounded-lg bg-white/5 text-gray-300 text-xs px-3 py-2">
-          Your best: <b>{info.mine.moves} taps</b> in {formatTime(info.mine.seconds)} (rank #
-          {info.mine.rank}). Play again to beat it.
-        </p>
-      )}
-
-      <div className="w-full max-w-md grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-white/5 py-2">
-          <p className="text-[10px] uppercase tracking-widest text-gray-400">Taps</p>
-          <p className={`text-xl font-bold tabular-nums ${delta > 0 ? 'text-[#ff8b60]' : ''}`}>
-            {moves.length}
-          </p>
-        </div>
-        <div className="rounded-xl bg-white/5 py-2">
-          <p className="text-[10px] uppercase tracking-widest text-gray-400">Par</p>
-          <p className="text-xl font-bold tabular-nums">{puzzle.par}</p>
-        </div>
-        <div className="rounded-xl bg-white/5 py-2">
-          <p className="text-[10px] uppercase tracking-widest text-gray-400">Time</p>
-          <p className="text-xl font-bold tabular-nums">{formatTime(seconds)}</p>
-        </div>
-      </div>
-
-      <div
-        className="grid grid-cols-5 gap-2 w-full max-w-[22rem]"
-        onPointerLeave={() => setHover(null)}
-      >
-        {grid.map((up, i) => (
-          <div key={i} onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(i)}>
-            <Tile
-              up={up}
-              onPress={() => tap(i)}
-              disabled={solved}
-              highlight={highlighted.includes(i)}
-              label={`Row ${Math.floor(i / 5) + 1}, column ${(i % 5) + 1}, ${up ? 'upvote' : 'downvote'}`}
+      {phase !== 'reveal' && init.yesterday && init.yesterday.players > 0 && (
+        <section className="yesterday">
+          <h2 className="section-title">
+            Yesterday: <em>{init.yesterday.name}</em>
+          </h2>
+          <div className="yesterday-row">
+            <MiniComposite
+              px={128}
+              mode={init.yesterday.mode}
+              answer={init.yesterday.answer}
+              drawings={init.yesterday.drawings}
             />
-          </div>
-        ))}
-      </div>
-
-      {!solved && (
-        <div className="flex items-center gap-3 text-sm">
-          <span className="text-gray-400">
-            {downCount} downvote{downCount === 1 ? '' : 's'} left
-          </span>
-          <button
-            type="button"
-            onClick={undo}
-            disabled={moves.length === 0}
-            className="rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-40 px-4 h-9 cursor-pointer"
-          >
-            ↶ Undo
-          </button>
-          <button
-            type="button"
-            onClick={restart}
-            disabled={moves.length === 0}
-            className="rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-40 px-4 h-9 cursor-pointer"
-          >
-            Restart
-          </button>
-        </div>
-      )}
-
-      {solved && (
-        <section
-          ref={resultRef}
-          className="w-full max-w-md rounded-2xl bg-[#1a282d] p-4 flex flex-col gap-3 shadow-xl">
-          <div className="text-center">
-            <p className="text-3xl">🎉</p>
-            <h2 className="text-xl font-extrabold">All upvoted!</h2>
-            <p className="text-sm text-gray-300">
-              {moves.length} taps in {formatTime(seconds)}.{' '}
-              {delta === 0
-                ? 'Right on par. Perfect!'
-                : delta < 0
-                  ? 'Under par?!'
-                  : `${delta} over par. The perfect line is out there.`}
-            </p>
-          </div>
-
-          {!info.username && (
-            <button
-              type="button"
-              onClick={() => showLoginPrompt()}
-              className="rounded-full bg-[#ff4500] h-10 font-bold cursor-pointer"
-            >
-              Log in to save your score
-            </button>
-          )}
-          {saving && <p className="text-center text-sm text-gray-400">Saving your score…</p>}
-          {saveError && <p className="text-center text-sm text-[#ff8b60]">{saveError}</p>}
-
-          {result && (
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-white/5 py-2">
-                <p className="text-[10px] uppercase tracking-widest text-gray-400">Rank</p>
-                <p className="text-lg font-bold">
-                  #{result.mine.rank}
-                  <span className="text-xs text-gray-400"> / {result.solvers}</span>
+            <div className="stack-sm">
+              <p className="small">
+                Reddit's {init.yesterday.name}, from {init.yesterday.players} drawing
+                {init.yesterday.players === 1 ? '' : 's'}
+                {init.yesterday.avg !== null ? ` · average ${pct(init.yesterday.avg)}` : ''}.
+              </p>
+              {init.yesterday.top && (
+                <p className="small">
+                  Sharpest pencil: <b>u/{init.yesterday.top.username}</b> ({pct(init.yesterday.top.score)})
                 </p>
-              </div>
-              <div className="rounded-xl bg-white/5 py-2">
-                <p className="text-[10px] uppercase tracking-widest text-gray-400">Streak</p>
-                <p className="text-lg font-bold">🔥 {result.stats.streak}</p>
-              </div>
-              <div className="rounded-xl bg-white/5 py-2">
-                <p className="text-[10px] uppercase tracking-widest text-gray-400">Solved</p>
-                <p className="text-lg font-bold">{result.stats.solvedDays}</p>
-              </div>
+              )}
+              {init.yesterday.shame && init.yesterday.shame.owner !== init.yesterday.top?.owner && (
+                <div className="shame-peek">
+                  <MiniSheet px={56} mode={init.yesterday.mode} answer={init.yesterday.answer} drawing={init.yesterday.shame.drawing} />
+                  <p className="small">
+                    Hall of Shame: u/{init.yesterday.shame.username} ({pct(init.yesterday.shame.score)})
+                  </p>
+                </div>
+              )}
             </div>
-          )}
-          {result && !result.improved && (
-            <p className="text-center text-xs text-gray-400">
-              Your earlier best ({result.mine.moves} taps, {formatTime(result.mine.seconds)}) still stands.
-            </p>
-          )}
-
-          <div className="flex flex-wrap gap-2 justify-center">
-            {info.username && info.mine && !shared && (
-              <button
-                type="button"
-                onClick={() => setConfirmShare(true)}
-                className="rounded-full bg-[#ff4500] hover:bg-[#e03d00] px-4 h-10 font-bold cursor-pointer"
-              >
-                💬 Brag in the comments
-              </button>
-            )}
-            {shared && (
-              <span className="rounded-full bg-white/5 px-4 h-10 flex items-center text-sm text-gray-300">
-                ✓ Shared in comments
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => void showShareSheet({ text: shareText }).catch(() => undefined)}
-              className="rounded-full bg-white/10 hover:bg-white/20 px-4 h-10 cursor-pointer"
-            >
-              Share link
-            </button>
-            <button
-              type="button"
-              onClick={restart}
-              className="rounded-full bg-white/10 hover:bg-white/20 px-4 h-10 cursor-pointer"
-            >
-              Play again
-            </button>
           </div>
-
-          <Leaderboard rows={info.leaderboard} me={info.username} solvers={info.solvers} />
         </section>
       )}
 
-      {!solved && showBoard && (
-        <section className="w-full max-w-md rounded-2xl bg-[#1a282d] p-4">
-          <Leaderboard rows={info.leaderboard} me={info.username} solvers={info.solvers} />
-          {info.stats && (
-            <p className="mt-3 text-xs text-gray-400">
-              Your streak: 🔥 {info.stats.streak} (best {info.stats.bestStreak}) ·{' '}
-              {info.stats.solvedDays} grids solved
-            </p>
-          )}
-        </section>
-      )}
+      <footer className="colophon">
+        Outlines: Natural Earth (public domain). Projection: Web Mercator. Score = overlap (IoU).
+      </footer>
 
-      {confirmShare && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-[#1a282d] p-5 flex flex-col gap-3 shadow-2xl">
-            <h2 className="text-lg font-extrabold">Post this comment as u/{info.username}?</h2>
-            <p className="rounded-lg bg-black/30 p-3 text-sm text-gray-200">{shareText}</p>
-            <p className="text-xs text-gray-400">
-              It appears under this post from your account. Totally optional.
-            </p>
-            <div className="flex gap-2 justify-end">
-              <button
-                type="button"
-                onClick={() => setConfirmShare(false)}
-                className="rounded-full bg-white/10 hover:bg-white/20 px-4 h-10 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={sharing}
-                onClick={(e) => void postComment(e)}
-                className="rounded-full bg-[#ff4500] hover:bg-[#e03d00] disabled:opacity-50 px-4 h-10 font-bold cursor-pointer"
-              >
-                {sharing ? 'Posting…' : 'Post comment'}
-              </button>
-            </div>
-          </div>
+      {toastEl}
+
+      {overlay === 'comment' && (
+        <CommentSheet
+          init={init}
+          onClose={() => setOverlay(null)}
+          onDone={() => {
+            setCommented(true);
+            setOverlay(null);
+            setToast('Posted. Thanks for adding to the thread!');
+          }}
+          onToast={setToast}
+        />
+      )}
+    </main>
+  );
+};
+
+type ResultProps = {
+  init: InitResponse;
+  result: Reveal;
+  practice: boolean;
+  officialScore: number | null;
+  commented: boolean;
+  onCrowd: () => void;
+  onAtlas: () => void;
+  onComment: () => void;
+  onPractice: () => void;
+};
+
+const ResultCard = ({ init, result, practice, officialScore, commented, onCrowd, onAtlas, onComment, onPractice }: ResultProps) => {
+  const me = result.me;
+  return (
+    <section className="result-card" aria-label="Your result">
+      <p className="verdict">“{result.verdict}”</p>
+      {practice ? (
+        <p className="result-line">
+          Practice round. Your first try{officialScore !== null ? ` (${pct(officialScore)})` : ''} is the one that counts.
+        </p>
+      ) : !result.saved ? (
+        <p className="result-line">
+          You're not logged in, so this drawing isn't on Reddit's map.{' '}
+          <button className="link" onClick={() => showLoginPrompt()}>
+            Log in
+          </button>{' '}
+          to add tomorrow's and start a streak.
+        </p>
+      ) : result.players <= 1 ? (
+        <p className="result-line">You're the first mapmaker today. The crowd map fills in as Reddit plays, so check back tonight.</p>
+      ) : (
+        <p className="result-line">
+          Better than <b>{result.percentile ?? 0}%</b> of {result.players} mapmakers
+          {result.avg !== null ? ` · Reddit's average ${pct(result.avg)}` : ''}.
+        </p>
+      )}
+      {me && (
+        <div className="stats-row">
+          <div><b>{me.streak}</b><span>day streak</span></div>
+          <div><b>{me.played}</b><span>places drawn</span></div>
+          <div><b>{pct(me.avg)}</b><span>your average</span></div>
         </div>
       )}
-    </div>
+      <button className="btn primary wide" onClick={onCrowd}>
+        See Reddit's {init.name} →
+      </button>
+      <div className="secondary-row">
+        {result.saved && !practice && (
+          <button className="btn ghost-btn" onClick={onComment} disabled={commented}>
+            {commented ? 'Commented ✓' : 'Comment my score'}
+          </button>
+        )}
+        {result.saved && (
+          <button className="btn ghost-btn" onClick={onAtlas}>
+            Your map
+          </button>
+        )}
+        <button className="btn ghost-btn" onClick={onPractice}>
+          Practice again
+        </button>
+      </div>
+    </section>
   );
 };
 

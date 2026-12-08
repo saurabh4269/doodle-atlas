@@ -1,132 +1,370 @@
 import { Hono } from 'hono';
-import { context, reddit } from '@devvit/web/server';
+import { context, reddit, redis } from '@devvit/web/server';
 import type {
+  AtlasResponse,
+  CardResponse,
+  CommentRequest,
+  CommentResponse,
+  CrowdResponse,
+  DayHeader,
   ErrorResponse,
+  GalleryResponse,
   InitResponse,
-  ShareRequest,
-  ShareResponse,
-  SolveRequest,
-  SolveResponse,
+  OwnerRequest,
+  ReactRequest,
+  Reveal,
+  SubmitRequest,
+  SubmitResponse,
+  YesterdayInfo,
 } from '../../shared/api';
+import { addDays, isDayKey, kindLabel, MODE_LABEL, plateNumber, puzzleFor, todayKey } from '../../shared/day';
+import { pack, sanitise, scoreDrawing, unpack, verdict } from '../../shared/geo';
+import { answerFor, neighboursFor } from '../core/shapes';
 import {
-  checkSolution,
-  isDayKey,
-  puzzleFor,
-  shareLine,
-  todayKey,
-} from '../../shared/puzzle';
-import {
-  getLeaderboard,
-  getMine,
-  getSolvers,
-  getStats,
-  markShared,
-  readResultForShare,
-  recordSolve,
+  atlasFor,
+  compositeDrawings,
+  dayStats,
+  gallery,
+  getMe,
+  markCommented,
+  percentileOf,
+  react,
+  readDrawing,
+  recordFirstPlay,
+  removeDrawing,
+  report,
+  topAndShame,
 } from '../core/game';
+import { pinPrompt } from '../core/post';
 
 export const api = new Hono();
 
 const fail = (message: string): ErrorResponse => ({ status: 'error', message });
+const now = (): number => Date.now();
 
-/** The puzzle day for this post. Posts made before postData existed fall back to today. */
+/** The plate day for this post (postData.day). Old/unknown posts fall back to today. */
 const postDay = (): string => {
-  const data = context.postData as { dayKey?: unknown } | undefined;
-  return isDayKey(data?.dayKey) ? data.dayKey : todayKey();
+  const data = context.postData as { day?: unknown } | undefined;
+  return isDayKey(data?.day) && plateNumber(data.day) >= 1 ? data.day : todayKey();
+};
+
+const header = (day: string): DayHeader => {
+  const p = puzzleFor(day);
+  return {
+    day,
+    number: p.number,
+    id: p.id,
+    name: p.shape.name,
+    kindLabel: kindLabel(p.shape),
+    mode: p.mode,
+    isToday: day === todayKey(),
+  };
+};
+
+const isModerator = async (username: string | null): Promise<boolean> => {
+  if (!username || !context.subredditName) return false;
+  const key = `mod:${username}`;
+  const cached = await redis.get(key);
+  if (cached) return cached === '1';
+  let mod = false;
+  try {
+    const list = await reddit.getModerators({ subredditName: context.subredditName, username }).all();
+    mod = list.some((u) => u.username.toLowerCase() === username.toLowerCase());
+  } catch (error) {
+    console.error('getModerators failed', error);
+  }
+  await redis.set(key, mod ? '1' : '0');
+  await redis.expire(key, 600);
+  return mod;
+};
+
+const revealFor = async (day: string, userId: string): Promise<Reveal | null> => {
+  const stored = await readDrawing(day, userId);
+  if (!stored) return null;
+  const p = puzzleFor(day);
+  const answer = answerFor(p.id);
+  const r = scoreDrawing(unpack(stored.d), answer, p.mode === 'fill');
+  const [percentile, stats, me] = await Promise.all([
+    percentileOf(day, userId),
+    dayStats(day),
+    getMe(userId),
+  ]);
+  return {
+    score: stored.s / 10,
+    verdict: verdict(r),
+    answer: pack(answer),
+    drawing: stored.d,
+    counted: true,
+    saved: true,
+    percentile,
+    players: stats.players,
+    avg: stats.avg,
+    me,
+  };
+};
+
+const SAMPLE_YESTERDAY = 80;
+
+const yesterdayFor = async (day: string, viewer: string | null): Promise<YesterdayInfo | null> => {
+  const y = addDays(day, -1);
+  if (plateNumber(y) < 1) return null;
+  const [stats, drawings, picks] = await Promise.all([
+    dayStats(y),
+    compositeDrawings(y),
+    topAndShame(y),
+  ]);
+  void viewer;
+  return {
+    ...header(y),
+    isToday: false,
+    players: stats.players,
+    avg: stats.avg,
+    answer: pack(answerFor(puzzleFor(y).id)),
+    drawings: drawings.slice(0, SAMPLE_YESTERDAY).map((d) => d.d),
+    top: picks.top,
+    shame: picks.shame,
+  };
 };
 
 api.get('/init', async (c) => {
-  const { postId } = context;
-  if (!postId) return c.json(fail('postId missing from context'), 400);
-
   try {
     const day = postDay();
-    const puzzle = puzzleFor(day);
-    const username = (await reddit.getCurrentUsername()) ?? null;
-    const [solvers, leaderboard, mine, stats] = await Promise.all([
-      getSolvers(day),
-      getLeaderboard(day),
-      username ? getMine(day, username) : Promise.resolve(null),
-      username ? getStats(username) : Promise.resolve(null),
+    const p = puzzleFor(day);
+    const { userId } = context;
+    const username = userId ? ((await reddit.getCurrentUsername()) ?? null) : null;
+    const [stats, mine, me, isMod, yesterday] = await Promise.all([
+      dayStats(day),
+      userId ? revealFor(day, userId) : Promise.resolve(null),
+      userId ? getMe(userId) : Promise.resolve(null),
+      isModerator(username),
+      yesterdayFor(day, userId ?? null),
     ]);
+    const stored = userId && mine ? await readDrawing(day, userId) : null;
     return c.json<InitResponse>({
       type: 'init',
-      postId,
-      dayKey: day,
-      number: puzzle.number,
-      par: puzzle.par,
-      isToday: day === todayKey(),
+      ...header(day),
       username,
-      solvers,
-      leaderboard,
+      isMod,
+      // Fill mode: the neighbours are the puzzle's context. The answer itself is never sent here.
+      neighbours: p.mode === 'fill' ? neighboursFor(p.id).map((n) => ({ n: n.n, p: pack(n.p) })) : [],
+      players: stats.players,
+      avg: stats.avg,
       mine,
-      stats,
+      me,
+      commented: !!stored?.c,
+      yesterday,
     });
   } catch (error) {
     console.error('init failed', error);
-    return c.json(fail('Could not load the puzzle. Please try again.'), 500);
+    return c.json(fail('Could not unfold the map. Please try again.'), 500);
   }
 });
 
-api.post('/solve', async (c) => {
-  const username = await reddit.getCurrentUsername();
-  if (!username) return c.json(fail('Log in to Reddit to save your score.'), 401);
+/** Light payload for the inline feed card. */
+api.get('/card', async (c) => {
+  try {
+    const day = postDay();
+    const { userId } = context;
+    const [stats, stored, y] = await Promise.all([
+      dayStats(day),
+      userId ? readDrawing(day, userId) : Promise.resolve(null),
+      (async () => {
+        const yd = addDays(day, -1);
+        if (plateNumber(yd) < 1) return null;
+        const [ys, yDrawings] = await Promise.all([dayStats(yd), compositeDrawings(yd)]);
+        return {
+          ...header(yd),
+          isToday: false,
+          players: ys.players,
+          answer: pack(answerFor(puzzleFor(yd).id)),
+          drawings: yDrawings.slice(0, 60).map((d) => d.d),
+        };
+      })(),
+    ]);
+    return c.json<CardResponse>({
+      type: 'card',
+      ...header(day),
+      players: stats.players,
+      avg: stats.avg,
+      myScore: stored ? stored.s / 10 : null,
+      yesterday: y,
+    });
+  } catch (error) {
+    console.error('card failed', error);
+    return c.json(fail('Could not load.'), 500);
+  }
+});
 
-  const body = await c.req.json<SolveRequest>();
+api.post('/submit', async (c) => {
+  const body = await c.req.json<SubmitRequest>().catch(() => null);
   const day = postDay();
-  if (body.dayKey !== day) return c.json(fail('This post is for a different day.'), 400);
-  if (!Array.isArray(body.moves) || body.moves.length > 200) {
-    return c.json(fail('Invalid moves.'), 400);
-  }
+  if (!body || body.day !== day) return c.json(fail('This post is for a different day.'), 400);
+  const drawing = sanitise(body.drawing);
+  if (!drawing) return c.json(fail('That drawing is too small or not closed. Try a bigger outline.'), 400);
 
-  // Never trust the client: replay the taps on the server's copy of the puzzle.
-  const puzzle = puzzleFor(day);
-  if (!checkSolution(puzzle, body.moves)) {
-    return c.json(fail('That sequence does not solve the grid.'), 400);
-  }
-  const seconds = Number.isFinite(body.seconds) ? Math.max(1, Math.round(body.seconds)) : 999;
+  const p = puzzleFor(day);
+  const answer = answerFor(p.id);
+  // Scored on the server from bundled geometry; the client only ever sends its line.
+  const r = scoreDrawing(drawing, answer, p.mode === 'fill');
+  const score10 = Math.round(r.iou * 1000);
+  const packed = pack(drawing);
+  const { userId } = context;
 
-  const { improved, stats } = await recordSolve(
-    day,
-    username,
-    body.moves.length,
-    seconds,
-    day === todayKey()
-  );
-  const [mine, solvers, leaderboard] = await Promise.all([
-    getMine(day, username),
-    getSolvers(day),
-    getLeaderboard(day),
+  let counted = false;
+  if (userId) {
+    const username = (await reddit.getCurrentUsername()) ?? 'someone';
+    counted = await recordFirstPlay(day, userId, username, score10, packed, now(), day === todayKey());
+  }
+  const [stats, percentile, me] = await Promise.all([
+    dayStats(day),
+    userId && counted ? percentileOf(day, userId) : Promise.resolve(null),
+    userId ? getMe(userId) : Promise.resolve(null),
   ]);
-  if (!mine) return c.json(fail('Score was not saved.'), 500);
-
-  return c.json<SolveResponse>({ type: 'solve', improved, mine, solvers, leaderboard, stats });
+  return c.json<SubmitResponse>({
+    type: 'submit',
+    score: score10 / 10,
+    verdict: verdict(r),
+    answer: pack(answer),
+    drawing: packed,
+    counted,
+    saved: !!userId,
+    percentile,
+    players: stats.players,
+    avg: stats.avg,
+    me,
+  });
 });
 
-// Posts a comment on the user's behalf. Only called after the player confirms
-// in the UI (see userActions docs: always ask, never automatic, never gating).
-api.post('/share', async (c) => {
-  const { postId } = context;
-  const username = await reddit.getCurrentUsername();
-  if (!postId || !username) return c.json(fail('Log in to Reddit to share.'), 401);
+/** Only players who have seen today's answer may see the crowd (it would be a hint otherwise). */
+const canSeeCrowd = async (day: string, userId: string | undefined, revealed: boolean) => {
+  if (day !== todayKey()) return true;
+  if (userId) return !!(await readDrawing(day, userId));
+  return revealed; // logged-out players are never saved, so there is nothing to protect
+};
 
-  const body = await c.req.json<ShareRequest>();
+api.get('/crowd', async (c) => {
   const day = postDay();
-  if (body.dayKey !== day) return c.json(fail('This post is for a different day.'), 400);
+  const { userId } = context;
+  if (!(await canSeeCrowd(day, userId, c.req.query('revealed') === '1'))) {
+    return c.json(fail('Draw it first. No peeking!'), 403);
+  }
+  const [stats, drawings, mine] = await Promise.all([
+    dayStats(day),
+    compositeDrawings(day),
+    userId ? readDrawing(day, userId) : Promise.resolve(null),
+  ]);
+  return c.json<CrowdResponse>({
+    type: 'crowd',
+    players: stats.players,
+    sampled: drawings.length,
+    avg: stats.avg,
+    answer: pack(answerFor(puzzleFor(day).id)),
+    drawings: drawings.map((d) => d.d),
+    mine: mine?.d ?? null,
+  });
+});
 
-  const result = await readResultForShare(day, username);
-  if (!result) return c.json(fail('Solve the grid first.'), 400);
-  if (result.shared) return c.json(fail('You already shared today’s result.'), 409);
+api.get('/gallery', async (c) => {
+  const day = postDay();
+  const { userId } = context;
+  if (!(await canSeeCrowd(day, userId, c.req.query('revealed') === '1'))) {
+    return c.json(fail('Draw it first. No peeking!'), 403);
+  }
+  const g = await gallery(day, userId ?? null);
+  return c.json<GalleryResponse>({
+    type: 'gallery',
+    answer: pack(answerFor(puzzleFor(day).id)),
+    ...g,
+  });
+});
 
-  const puzzle = puzzleFor(day);
-  const text = shareLine(puzzle.number, puzzle.par, result.moves, result.seconds);
+api.post('/react', async (c) => {
+  const { userId } = context;
+  if (!userId) return c.json(fail('Log in to react.'), 401);
+  const body = await c.req.json<ReactRequest>();
+  if (body.day !== postDay() || (body.kind !== 'lol' && body.kind !== 'aim') || typeof body.owner !== 'string') {
+    return c.json(fail('Bad reaction.'), 400);
+  }
+  if (body.owner === userId) return c.json(fail('No voting for yourself.'), 400);
+  return c.json({ type: 'react', ...(await react(body.day, userId, body.owner, body.kind)) });
+});
+
+api.post('/report', async (c) => {
+  const { userId } = context;
+  if (!userId) return c.json(fail('Log in to report.'), 401);
+  const body = await c.req.json<OwnerRequest>();
+  if (body.day !== postDay() || typeof body.owner !== 'string') return c.json(fail('Bad report.'), 400);
+  await report(body.day, userId, body.owner);
+  return c.json({ type: 'report', ok: true });
+});
+
+api.post('/remove', async (c) => {
+  const username = context.userId ? ((await reddit.getCurrentUsername()) ?? null) : null;
+  if (!(await isModerator(username))) return c.json(fail('Moderators only.'), 403);
+  const body = await c.req.json<OwnerRequest>();
+  if (body.day !== postDay() || typeof body.owner !== 'string') return c.json(fail('Bad request.'), 400);
+  await removeDrawing(body.day, body.owner);
+  return c.json({ type: 'remove', ok: true });
+});
+
+api.get('/atlas', async (c) => {
+  const { userId } = context;
+  if (!userId) return c.json<AtlasResponse>({ type: 'atlas', entries: [], me: null });
+  const [entries, me] = await Promise.all([atlasFor(userId), getMe(userId)]);
+  return c.json<AtlasResponse>({
+    type: 'atlas',
+    // Only days you've already played, so every outline here has been revealed to you.
+    entries: entries.map((e) => ({ ...e, answer: pack(answerFor(e.id)), mode: puzzleFor(e.day).mode })),
+    me,
+  });
+});
+
+const commentText = (day: string, score: number, percentile: number | null, players: number) => {
+  const p = puzzleFor(day);
+  const beat = percentile !== null && players > 1 ? `, better than ${percentile}% of ${players} players` : '';
+  return `🗺️ I drew ${p.shape.name} from memory: **${score}%**${beat}. (Mental Map #${p.number})`;
+};
+
+// Posts on the player's behalf, only after they tapped "Comment my score" and confirmed the
+// preview. Score-only => reply to the pinned prompt; with their own message => top level.
+api.post('/comment', async (c) => {
+  const { userId, postId } = context;
+  if (!userId || !postId) return c.json(fail('Log in to comment.'), 401);
+  const body = await c.req.json<CommentRequest>();
+  const day = postDay();
+  if (body.day !== day) return c.json(fail('This post is for a different day.'), 400);
+  const stored = await readDrawing(day, userId);
+  if (!stored) return c.json(fail('Draw it first.'), 400);
+  if (stored.c) return c.json(fail('You already commented your score today.'), 409);
+
+  const message = (typeof body.message === 'string' ? body.message : '').trim().slice(0, 500);
+  const [percentile, stats] = await Promise.all([percentileOf(day, userId), dayStats(day)]);
+  const line = commentText(day, stored.s / 10, percentile, stats.players);
+  const text = message ? `${message}\n\n${line}` : line;
 
   try {
-    const comment = await reddit.submitComment({ id: postId, text, runAs: 'USER' });
-    await markShared(day, username);
-    return c.json<ShareResponse>({ type: 'share', commentId: comment.id });
+    let parent = (await redis.get(`pin:${postId}`)) ?? null;
+    if (!message && !parent) {
+      const p = puzzleFor(day);
+      parent = await pinPrompt(postId, p.shape.name, MODE_LABEL[p.mode].title);
+    }
+    const target = (message ? postId : parent ?? postId) as `t3_${string}` | `t1_${string}`;
+    const comment = await reddit.submitComment({ id: target, text, runAs: 'USER' });
+    await markCommented(day, userId);
+    return c.json<CommentResponse>({ type: 'comment', commentId: comment.id, preview: text });
   } catch (error) {
-    console.error('share failed', error);
+    console.error('comment failed', error);
     return c.json(fail('Reddit did not accept the comment. Try again later.'), 500);
   }
+});
+
+/** The exact text the comment would contain, for the confirm sheet. */
+api.get('/comment-preview', async (c) => {
+  const { userId } = context;
+  if (!userId) return c.json(fail('Log in to comment.'), 401);
+  const day = postDay();
+  const stored = await readDrawing(day, userId);
+  if (!stored) return c.json(fail('Draw it first.'), 400);
+  const [percentile, stats] = await Promise.all([percentileOf(day, userId), dayStats(day)]);
+  return c.json({ type: 'comment-preview', line: commentText(day, stored.s / 10, percentile, stats.players) });
 });
