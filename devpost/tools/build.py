@@ -1,6 +1,6 @@
 # Doodle Atlas Devpost images: Steam-style cut-paper section headers (A5/A6), real-screen strips,
 # a 4-frame GIF, and the r/DoodleAtlas banner + icon. Adapted from explore/devpost-tryout/_tools/da_build.py.
-# Every phone screen used here is a real Reddit screenshot of v0.0.17 (see devpost/src/README.txt).
+# Every phone screen used here is a real Reddit screenshot (v0.0.17–0.0.20) (see devpost/src/README.txt).
 # Run: python3 devpost/tools/build.py   (from games/mental-map) -> devpost/src/*.html, then render.sh -> devpost/*.png
 import os, random, html, subprocess
 
@@ -69,7 +69,7 @@ def strip(name, title, items):
 def gif_frames(frames):
     for i, (img, crop, cap) in enumerate(frames):
         dots = ''.join('<i class="on"></i>' if j <= i else '<i></i>' for j in range(len(frames)))
-        page(f'gif{i}', f'<div class="ph"><img src="{img}" style="margin-top:-{crop}%"></div><div><h3>{html.escape(cap)}</h3><div class="dots">{dots}</div><p>Real screens from r/DoodleAtlas, v0.0.17.</p></div>',
+        page(f'gif{i}', f'<div class="ph"><img src="{img}" style="margin-top:-{crop}%"></div><div><h3>{html.escape(cap)}</h3><div class="dots">{dots}</div><p>Real screens from r/DoodleAtlas.</p></div>',
              f"body{{width:700px;height:440px;{BG};display:flex;align-items:center;gap:26px;padding:0 34px;font-family:'Fraunces';color:#1F3B33}}"
              ".ph{flex:none;width:250px;height:400px;overflow:hidden;border:3px solid #1F3B33;border-radius:16px;background:#fff;box-shadow:5px 5px 0 rgba(31,59,51,.3)}.ph img{width:100%;display:block}"
              "h3{font-size:32px;font-weight:900;line-height:1.08}.dots{display:flex;gap:8px;margin-top:18px}.dots i{width:34px;height:6px;background:#cdbfa6}.dots i.on{background:#B0332A}"

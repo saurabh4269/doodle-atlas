@@ -11,7 +11,7 @@
 - Development subreddit: https://www.reddit.com/r/doodle_atlas_dev/
 - A new place is posted daily at 00:01 UTC (scheduler, with automatic backups) and pinned, so the subreddit always opens on today's place.
 
-> Story images live in `devpost/` (Steam-style cut-paper headers, real-screen strips and a GIF). Every phone screen in them is a real screenshot of v0.0.17 on r/DoodleAtlas. Upload them in this order when pasting the story into Devpost.
+> Story images live in `devpost/` (Steam-style cut-paper headers, real-screen strips and a GIF). Every phone screen in them is a real screenshot of Doodle Atlas (v0.0.17–0.0.20) on r/DoodleAtlas. Upload them in this order when pasting the story into Devpost.
 
 ---
 
