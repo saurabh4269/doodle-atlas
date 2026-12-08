@@ -1,0 +1,40 @@
+async (page) => {
+  const W = 360, H = 740, dir = 'games/mental-map/.preview/';
+  const pts = [[577,348],[584,347],[583,377],[590,387],[600,416],[597,445],[587,459],[574,477],[568,493],[570,527],[564,539],[559,552],[559,570],[559,587],[553,602],[541,611],[534,614],[534,601],[543,590],[537,586],[533,588],[529,596],[532,602],[529,607],[517,602],[512,619],[504,628],[504,614],[504,609],[497,609],[485,629],[465,626],[451,628],[457,622],[448,620],[446,624],[444,614],[443,611],[434,626],[445,635],[428,645],[409,672],[393,656],[391,641],[400,631],[399,626],[380,622],[365,624],[341,635],[327,639],[310,638],[304,644],[289,650],[273,654],[264,653],[266,637],[285,628],[304,612],[318,596],[335,590],[345,593],[364,591],[384,586],[396,584],[398,592],[415,589],[419,578],[420,568],[429,558],[441,534],[443,517],[459,515],[446,525],[448,531],[453,542],[459,542],[489,524],[506,497],[522,485],[534,455],[541,432],[541,418],[538,412],[532,410],[534,409],[540,396],[541,376],[548,371],[549,358],[551,355],[560,369],[564,371],[568,367],[577,365],[578,356],[564,359],[566,346],[574,344]];
+  await page.setViewportSize({ width: W, height: H });
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+  await page.goto('http://localhost:5183/game.html');
+  await page.waitForTimeout(800);
+  const box = await page.locator('canvas.sheet-ink').boundingBox();
+  const map = ([x, y], i) => [box.x + (x / 1000) * box.width + Math.sin(i / 4) * 6, box.y + (y / 1000) * box.height + Math.cos(i / 5) * 5];
+  let [x, y] = map(pts[0], 0);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i < pts.length; i++) { [x, y] = map(pts[i], i); await page.mouse.move(x, y, { steps: 3 }); }
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: dir + 'b1-drawn.png' });
+  await page.getByRole('button', { name: /Submit/ }).click();
+  await page.waitForTimeout(1400);
+  await page.screenshot({ path: dir + 'b2-revealing.png' });
+  await page.waitForTimeout(2200);
+  await page.screenshot({ path: dir + 'b3-result.png', fullPage: true });
+  await page.getByRole('button', { name: /See Reddit/ }).click();
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: dir + 'b4-crowd.png', fullPage: true });
+  await page.getByRole('button', { name: /Gallery/ }).click();
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: dir + 'b5-gallery.png', fullPage: true });
+  await page.getByRole('button', { name: /Back|Reddit's map/ }).first().click();
+  await page.getByRole('button', { name: /Back/ }).first().click();
+  await page.getByRole('button', { name: /Your map/ }).click();
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: dir + 'b6-atlas.png', fullPage: true });
+  await page.getByRole('button', { name: /Back/ }).first().click();
+  await page.getByRole('button', { name: /Comment my score/ }).click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: dir + 'b7-comment.png' });
+  return errs;
+}

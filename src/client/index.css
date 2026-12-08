@@ -798,7 +798,7 @@ em {
 .card-frame {
   position: relative;
   flex: none;
-  width: clamp(84px, 26vw, 140px);
+  width: clamp(64px, min(26vw, 34vh), 150px);
   aspect-ratio: 1;
   border: 1.5px dashed rgba(59, 42, 30, 0.6);
   outline: 1px solid rgba(59, 42, 30, 0.25);
@@ -830,6 +830,16 @@ em {
   display: flex;
   gap: 10px;
   align-items: center;
+}
+
+@media (max-height: 300px) {
+  .card-yesterday {
+    display: none;
+  }
+  .card {
+    gap: 6px;
+    padding-top: 6px;
+  }
 }
 
 @keyframes fade-in {

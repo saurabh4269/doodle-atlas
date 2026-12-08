@@ -46,6 +46,7 @@ const App = () => {
   const [soundOn, setSoundOn] = useState(sound.on);
   const [practice, setPractice] = useState(false);
   const [commented, setCommented] = useState(false);
+  const [firstScore, setFirstScore] = useState<number | null>(null);
 
   const load = useCallback(() => {
     api<InitResponse>('/api/init')
@@ -116,7 +117,10 @@ const App = () => {
         setStage(null);
         setResult(res);
         setPhase('reveal');
-        if (res.counted) setPractice(false);
+        if (res.counted) {
+          setPractice(false);
+          setFirstScore(res.score);
+        }
       })
       .catch((e: Error) => {
         setToast(e.message || 'The post office lost your map. Try again.');
@@ -170,7 +174,7 @@ const App = () => {
   const mode = MODE_LABEL[init.mode];
   const showResult = phase === 'reveal' && result && (stage === 'stamp' || stage === null);
   const firstTime = ghost && phase === 'draw' && strokes.length === 0;
-  const officialScore = init.mine?.score ?? (result?.counted ? result.score : null);
+  const officialScore = init.mine?.score ?? firstScore;
 
   // Full-screen panels replace the page (one scroll container, no stacked scroll).
   const toastEl = toast && (
@@ -247,7 +251,7 @@ const App = () => {
         {phase === 'reveal' && result && (stage === 'stamp' || stage === null) && (
           <div className={`stamp ${result.score >= 80 ? 'gilt' : ''}`} aria-live="polite">
             <span className="stamp-num">{pct(result.score)}</span>
-            <span className="stamp-cap">{result.counted || init.mine ? 'match' : 'practice'}</span>
+            <span className="stamp-cap">{result.counted || init.mine || !result.saved ? 'match' : 'practice'}</span>
           </div>
         )}
         {phase === 'reveal' && (stage === 'tint' || stage === 'stamp' || stage === null) && (
