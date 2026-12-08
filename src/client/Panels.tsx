@@ -107,7 +107,7 @@ export const MiniComposite = ({ px, mode, answer, drawings }: { px: number; mode
 
 type Layers = { wash: boolean; truth: boolean; mine: boolean };
 
-export const CrowdPanel = ({ init, px, onClose, onGallery }: { init: InitResponse; px: number; onClose: () => void; onGallery: () => void }) => {
+export const CrowdPanel = ({ init, px, onClose, onGallery, onShare }: { init: InitResponse; px: number; onClose: () => void; onGallery: () => void; onShare?: () => void }) => {
   const [data, setData] = useState<CrowdResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [layers, setLayers] = useState<Layers>({ wash: true, truth: true, mine: true });
@@ -179,6 +179,11 @@ export const CrowdPanel = ({ init, px, onClose, onGallery }: { init: InitRespons
             <p className="center-text small">
               Reddit's average: <b>{pct(data.avg)}</b> from {data.players} mapmaker{data.players === 1 ? '' : 's'}
             </p>
+          )}
+          {data.players < 10 && onShare && (
+            <button className="btn ghost-btn wide" onClick={onShare}>
+              Thin crowd. Challenge a friend to add a drawing
+            </button>
           )}
           <button className="btn primary wide" onClick={onGallery}>
             Gallery &amp; Hall of Shame →

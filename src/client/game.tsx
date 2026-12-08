@@ -3,10 +3,10 @@ import './index.css';
 import { showLoginPrompt } from '@devvit/web/client';
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { InitResponse, Reveal, SubmitResponse } from '../shared/api';
+import type { ClaimResponse, InitResponse, Reveal, SubmitResponse } from '../shared/api';
 import { MODE_LABEL, prettyDay, puzzleFor } from '../shared/day';
 import { simplifyRing, unpack, type Shape } from '../shared/geo';
-import { api, storage } from './lib';
+import { api, readChallenge, shareChallenge, storage, type Challenge } from './lib';
 import { Sheet, type RevealData } from './Sheet';
 import { answerOnDrawing } from './render';
 import { buzz, sound } from './sound';
@@ -51,7 +51,24 @@ const App = () => {
 
   const load = useCallback(() => {
     api<InitResponse>('/api/init')
-      .then((data) => {
+      .then(async (data) => {
+        // Logged in after playing logged out? Save the drawing the server is holding for us.
+        const claimKey = `mm:claim:${data.day}`;
+        const claim = storage.get(claimKey);
+        if (claim && data.username) {
+          storage.set(claimKey, '');
+          if (!data.mine) {
+            try {
+              const res = await api<ClaimResponse>('/api/claim', { day: data.day, claim });
+              if (res.mine) {
+                data = { ...data, mine: res.mine, me: res.mine.me };
+                if (res.claimed) setToast(`Saved. Your ${data.name} is on Reddit's map now.`);
+              }
+            } catch {
+              // The held drawing expired or was already used; just carry on.
+            }
+          }
+        }
         setInit(data);
         setCommented(data.commented);
         if (data.mine) {
@@ -89,6 +106,8 @@ const App = () => {
 
   const nb: Shape[] = useMemo(() => (init?.neighbours ?? []).map((n) => unpack(n.p)), [init]);
   const nbNames = useMemo(() => (init?.neighbours ?? []).map((n) => n.n), [init]);
+  // Opened from a friend's "Challenge a friend" link?
+  const challenge = useMemo(() => (init ? readChallenge(init.day) : null), [init]);
 
   const reveal: RevealData | null = useMemo(() => {
     if (!result || !init) return null;
@@ -116,6 +135,8 @@ const App = () => {
       .catch(() => send())
       .then((res) => {
         storage.set(`mm:strokes:${init.day}`, '');
+        // Keep only the first logged-out drawing of the day: that is the one logging in saves.
+        if (res.claim && !storage.get(`mm:claim:${init.day}`)) storage.set(`mm:claim:${init.day}`, res.claim);
         setStage(null);
         setResult(res);
         setPhase('reveal');
@@ -180,6 +201,11 @@ const App = () => {
   const showResult = phase === 'reveal' && result && (stage === 'stamp' || stage === null);
   const firstTime = ghost && phase === 'draw' && strokes.length === 0;
   const officialScore = init.mine?.score ?? firstScore;
+  const share = () => {
+    const score = officialScore ?? result?.score;
+    if (score === undefined || score === null) return;
+    void shareChallenge({ day: init.day, number: init.number, name: init.name, score, username: init.username }, setToast);
+  };
 
   // Full-screen panels replace the page (one scroll container, no stacked scroll).
   const toastEl = toast && (
@@ -190,7 +216,7 @@ const App = () => {
   if (overlay === 'crowd' && result) {
     return (
       <>
-        <CrowdPanel init={init} px={px} onClose={() => open(null)} onGallery={() => open('gallery')} />
+        <CrowdPanel init={init} px={px} onClose={() => open(null)} onGallery={() => open('gallery')} onShare={share} />
         {toastEl}
       </>
     );
@@ -240,6 +266,13 @@ const App = () => {
           <span className="muted">{practice ? 'Practice round: it won’t count.' : mode.blurb}</span>
         </p>
       </section>
+
+      {challenge && phase !== 'reveal' && (
+        <p className="challenge" role="note">
+          <b>{challenge.from ? `u/${challenge.from}` : 'A friend'}</b> says they matched <b>{pct(challenge.score)}</b> of the
+          real {init.name}. Can you beat it?
+        </p>
+      )}
 
       <div className="sheet-wrap" style={{ width: px }}>
         <Sheet
@@ -313,6 +346,8 @@ const App = () => {
           onAtlas={() => open('atlas')}
           onComment={() => setOverlay('comment')}
           onPractice={practiceAgain}
+          challenge={challenge}
+          onShare={share}
         />
       )}
 
@@ -400,9 +435,11 @@ type ResultProps = {
   onAtlas: () => void;
   onComment: () => void;
   onPractice: () => void;
+  challenge: Challenge | null;
+  onShare: () => void;
 };
 
-const ResultCard = ({ init, result, practice, officialScore, commented, onCrowd, onAtlas, onComment, onPractice }: ResultProps) => {
+const ResultCard = ({ init, result, practice, officialScore, commented, onCrowd, onAtlas, onComment, onPractice, challenge, onShare }: ResultProps) => {
   const me = result.me;
   return (
     <section className="result-card" aria-label="Your result">
@@ -413,11 +450,11 @@ const ResultCard = ({ init, result, practice, officialScore, commented, onCrowd,
         </p>
       ) : !result.saved ? (
         <p className="result-line">
-          You're not logged in, so this drawing isn't on Reddit's map.{' '}
+          You're not logged in, so this drawing isn't on Reddit's map yet.{' '}
           <button className="link" onClick={() => showLoginPrompt()}>
-            Log in
+            Log in to save it
           </button>{' '}
-          to add tomorrow's and start a streak.
+          (your first drawing today is kept), see where you rank and start a streak.
         </p>
       ) : result.players <= 1 ? (
         <p className="result-line">You're the first mapmaker today. The crowd map fills in as Reddit plays, so check back tonight.</p>
@@ -425,6 +462,15 @@ const ResultCard = ({ init, result, practice, officialScore, commented, onCrowd,
         <p className="result-line">
           Better than <b>{result.percentile ?? 0}%</b> of {result.players} mapmakers
           {result.avg !== null ? ` · Reddit's average ${pct(result.avg)}` : ''}.
+        </p>
+      )}
+      {challenge && !practice && (
+        <p className="result-line challenge-result">
+          {(officialScore ?? result.score) > challenge.score
+            ? `You beat ${challenge.from ? `u/${challenge.from}` : 'your friend'}'s ${pct(challenge.score)}. Send it back.`
+            : (officialScore ?? result.score) === challenge.score
+              ? `Dead heat with ${challenge.from ? `u/${challenge.from}` : 'your friend'} at ${pct(challenge.score)}.`
+              : `${challenge.from ? `u/${challenge.from}` : 'Your friend'} still leads with ${pct(challenge.score)}.`}
         </p>
       )}
       {me && (
@@ -446,6 +492,11 @@ const ResultCard = ({ init, result, practice, officialScore, commented, onCrowd,
         {result.saved && (
           <button className="btn ghost-btn" onClick={onAtlas}>
             Your map
+          </button>
+        )}
+        {!practice && (
+          <button className="btn ghost-btn" onClick={onShare}>
+            Challenge a friend
           </button>
         )}
         <button className="btn ghost-btn" onClick={onPractice}>

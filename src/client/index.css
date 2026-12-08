@@ -914,3 +914,20 @@ em {
     padding-top: 18px;
   }
 }
+
+/* ---------- friend challenge (from a shared link) ---------- */
+.challenge {
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px dashed var(--pencil);
+  border-left-width: 4px;
+  background: rgba(194, 64, 42, 0.07);
+  font-size: 0.98rem;
+  line-height: 1.35;
+}
+.challenge-result {
+  font-family: var(--display);
+  font-style: italic;
+  color: var(--pencil);
+}

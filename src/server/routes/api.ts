@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { context, reddit, redis } from '@devvit/web/server';
 import type {
   AtlasResponse,
+  ClaimRequest,
+  ClaimResponse,
   CardResponse,
   CommentRequest,
   CommentResponse,
@@ -41,6 +43,14 @@ export const api = new Hono();
 
 const fail = (message: string): ErrorResponse => ({ status: 'error', message });
 const now = (): number => Date.now();
+const CLAIM_TTL = 2 * 24 * 3600;
+const claimKey = (id: string) => `claim:${id}`;
+const newClaimId = (): string => {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  const h = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
+  return `${h()}${h()}-${h()}-${h()}-${h()}-${h()}${h()}${h()}`;
+};
 
 /** The plate day for this post (postData.day). Old/unknown posts fall back to today. */
 const postDay = (): string => {
@@ -224,9 +234,16 @@ api.post('/submit', async (c) => {
   const { userId } = context;
 
   let counted = false;
+  let claim: string | undefined;
   if (userId) {
     const username = (await reddit.getCurrentUsername()) ?? 'someone';
     counted = await recordFirstPlay(day, userId, username, score10, packed, now(), day === todayKey());
+  } else {
+    // Logged out: keep the scored drawing on the server, so logging in can save exactly this
+    // drawing (made before the answer was shown). The client only holds the opaque id.
+    claim = newClaimId();
+    await redis.set(claimKey(claim), JSON.stringify({ day, s: score10, d: packed, t: now() }));
+    await redis.expire(claimKey(claim), CLAIM_TTL);
   }
   const [stats, percentile, me] = await Promise.all([
     dayStats(day),
@@ -241,6 +258,7 @@ api.post('/submit', async (c) => {
     drawing: packed,
     counted,
     saved: !!userId,
+    ...(claim ? { claim } : {}),
     percentile,
     players: stats.players,
     avg: stats.avg,
@@ -249,6 +267,29 @@ api.post('/submit', async (c) => {
 });
 
 /** Only players who have seen today's answer may see the crowd (it would be a hint otherwise). */
+// After logging in from the result screen, save the drawing made while logged out.
+api.post('/claim', async (c) => {
+  const body = await c.req.json<ClaimRequest>().catch(() => null);
+  const day = postDay();
+  const { userId } = context;
+  if (!userId) return c.json(fail('Log in to save your drawing.'), 401);
+  if (!body || body.day !== day || typeof body.claim !== 'string' || !/^[0-9a-f-]{36}$/.test(body.claim)) {
+    return c.json(fail('That drawing could not be found.'), 400);
+  }
+  const raw = await redis.get(claimKey(body.claim));
+  let claimed = false;
+  if (raw) {
+    const held = JSON.parse(raw) as { day: string; s: number; d: string; t: number };
+    if (held.day === day) {
+      const username = (await reddit.getCurrentUsername()) ?? 'someone';
+      // Only counts if this account has not already played today (hSetNX inside).
+      claimed = await recordFirstPlay(day, userId, username, held.s, held.d, held.t, day === todayKey());
+    }
+    await redis.del(claimKey(body.claim));
+  }
+  return c.json<ClaimResponse>({ type: 'claim', claimed, mine: await revealFor(day, userId) });
+});
+
 const canSeeCrowd = async (day: string, userId: string | undefined, revealed: boolean) => {
   if (day !== todayKey()) return true;
   if (userId) return !!(await readDrawing(day, userId));

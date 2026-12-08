@@ -12,7 +12,8 @@ const root = path.resolve(import.meta.dirname, '../dist/client');
 const shapes = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../src/server/data/shapes.json'), 'utf8'));
 const day = process.argv.find((a) => /^\d{4}-\d{2}-\d{2}$/.test(a)) ?? '2026-12-08';
 const fresh = process.argv.includes('--fresh');
-const loggedOut = process.argv.includes('--logged-out');
+let loggedOut = process.argv.includes('--logged-out');
+const claims = new Map<string, Row>();
 const ME = 'demo_mapmaker';
 
 type Row = { u: string; s: number; d: string; lol: number; aim: number };
@@ -123,7 +124,22 @@ http
       const first = !mine && !loggedOut;
       if (first) store.get(day)!.set('me', row);
       await new Promise((ok) => setTimeout(ok, 350));
-      return json(res, { type: 'submit', ...reveal(day, row, first) });
+      let claim: string | undefined;
+      if (loggedOut) claims.set((claim = `${Math.random().toString(16).slice(2, 10)}-0000-0000-0000-000000000000`), row);
+      return json(res, { type: 'submit', ...reveal(day, row, first), ...(claim ? { claim } : {}) });
+    }
+    if (url === '/__login') {
+      loggedOut = false; // simulate Reddit's login reload
+      return json(res, { ok: true });
+    }
+    if (url === '/api/claim') {
+      const b = await body(req);
+      const held = claims.get(b.claim);
+      claims.delete(b.claim);
+      const claimed = !!held && !mine && !loggedOut;
+      if (claimed) store.get(day)!.set('me', held);
+      const now = store.get(day)!.get('me');
+      return json(res, { type: 'claim', claimed, mine: now ? reveal(day, now, true) : null });
     }
     if (url === '/api/crowd') {
       const rows = [...store.get(day)!.values()];
