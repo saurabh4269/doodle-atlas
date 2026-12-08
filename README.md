@@ -92,6 +92,14 @@ Every number shown in the app comes from Redis: player counts, averages, percent
 
 ## Development
 
+From a fresh clone you need Node 24+ and a Reddit account. No API keys or `.env` file are needed: the app uses only Devvit's built-in Redis, scheduler and Reddit API.
+
+1. `npm install`, then `npm run test:unit` (scoring and calendar tests; runs offline).
+2. Try it locally without Reddit: `npm run build`, then start the mock server (below) and open http://localhost:5183. Its players are fake and exist only locally.
+3. To run it on Reddit: `npx devvit login`, then change `name` in `devvit.json` to an app name you own and `dev.subreddit` to a test subreddit you moderate. `npm run dev` starts a playtest there. `npm run deploy` uploads a version; `npx devvit install <subreddit>` installs it, and the first day's post appears on install.
+
+The shapes in `src/server/data/shapes.json` are committed, so `tools/build-shapes.mjs` is only needed if you change the calendar.
+
 ```
 npm install
 node tools/build-shapes.mjs      # regenerate shapes (only if the calendar changes)

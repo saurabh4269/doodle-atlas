@@ -115,7 +115,7 @@ if __name__ == '__main__':
         if os.path.exists(os.path.join(SRC, 'r-feed-texas.png')): daily.append(('r-feed-texas.png', 0, 'No. 3 Texas, posted by the scheduler at 00:01 UTC.'))
         strip('screens-daily', '', daily)
     if 'gif' in what:
-        gif_frames([('390-02-drawing.png', 0, '1 · Draw Italy in the gap. One stroke.'), ('390-03-paper-lift.png', 0, '2 · Submit. Your shape lifts off the page.'),
-                    ('390-04-reveal.png', 0, '3 · The real coast inks in underneath: 32%.'), ('r-hero-italy.png', 0, '4 · The Italy card is yours.')])
+        gif_frames([('r-practice-draw.png', 0, '1 · Draw Italy in the gap. One stroke.'), ('r-practice-lift.png', 0, '2 · Check it. Your shape lifts off the page.'),
+                    ('r-practice-italy.png', 0, '3 · The real coast inks in: 33%, and what went wrong.'), ('r-hero-italy.png', 0, '4 · The Italy card is yours.')])
     if 'reddit' in what:
         banner(); icon()

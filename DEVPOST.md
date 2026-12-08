@@ -11,7 +11,7 @@
 - Development subreddit: https://www.reddit.com/r/doodle_atlas_dev/
 - A new place is posted daily at 00:01 UTC (scheduler, with automatic backups) and pinned, so the subreddit always opens on today's place.
 
-> Story images live in `devpost/` (Steam-style cut-paper headers, real-screen strips and a GIF). Every phone screen in them is a real screenshot of Doodle Atlas (v0.0.17–0.0.20) on r/DoodleAtlas. Upload them in this order when pasting the story into Devpost.
+> Story images live in `devpost/` (Steam-style cut-paper headers, real-screen strips and a GIF). Every phone screen in them is a real screenshot of Doodle Atlas (v0.0.17–0.0.21) on r/DoodleAtlas. Upload them in this order when pasting the story into Devpost.
 
 ---
 
@@ -36,7 +36,7 @@ One try counts; after that you can practise as much as you like.
 
 Submit, and the server scores your drawing and only then sends back the real outline. Your shape lifts off the page like a cut-paper piece while the real coastline inks itself underneath. Green is overlap, hatching is land you missed, dots are sea you added, and the verdict says where you went wrong ("Right idea, drifted east: the north-west edge went missing.").
 
-![Animated: drawing Italy, the paper lift, the 32% reveal, then the Italy card earned](devpost/paper-lift.gif)
+![Animated: drawing Italy, the paper lift, a 33% practice reveal with its verdict, then the Italy card earned](devpost/paper-lift.gif)
 
 ![REDDIT'S ITALY, spelled in cut-paper letters. Every drawing, stacked like tracing paper.](devpost/h-crowd.png)
 
