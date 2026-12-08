@@ -12,9 +12,10 @@ import type {
 } from '../shared/api';
 import type { Mode } from '../shared/catalog.gen';
 import { SHAPES } from '../shared/catalog.gen';
-import { accentFor, addDays, plateNumber, prettyDay } from '../shared/day';
+import { accentFor, prettyDay } from '../shared/day';
 import { alignTo, mapShape, shapeArea, shapeCentroid, unpack, type Shape } from '../shared/geo';
 import { api } from './lib';
+import { CardFan, Mascot } from './cards';
 import {
   answerOnDrawing,
   C,
@@ -282,7 +283,7 @@ export const GalleryPanel = ({ init, onClose, onToast, onShare }: { init: InitRe
       {data &&
         (() => {
           const all = [...data.top, ...data.fresh, ...data.shame].filter((c, i, a) => a.findIndex((x) => x.owner === c.owner) === i);
-          if (!all.length) return <p className="lede">No drawings on the wall yet.</p>;
+          if (!all.length) return <p className="lede empty-line"><Mascot size={64} />No drawings on the wall yet.</p>;
           // Rankings only mean something with a crowd; until then, show the wall as it is.
           if (all.length < GALLERY_RANKED)
             return (
@@ -342,35 +343,6 @@ export const PlatePiece = ({ e, px }: { e: AtlasEntry; px: number }) => {
   return <canvas ref={ref} className="plate-canvas" aria-hidden="true" />;
 };
 
-const Plates = ({ entries, today }: { entries: AtlasEntry[]; today: string }) => {
-  const byDay = new Map(entries.map((e) => [e.day, e]));
-  const days: string[] = [];
-  for (let i = 13; i >= 0; i--) {
-    const d = addDays(today, -i);
-    if (plateNumber(d) >= 1) days.push(d);
-  }
-  return (
-    <div className="plates" role="list" aria-label="Your plates, one per day">
-      {days.map((d) => {
-        const e = byDay.get(d);
-        return e ? (
-          <div key={d} className="plate" role="listitem">
-            <PlatePiece e={e} px={92} />
-            <span className="plate-no">No. {plateNumber(d)}</span>
-            <span className="plate-name">{e.name}</span>
-            <b className="plate-score">{pct(e.score)}</b>
-          </div>
-        ) : (
-          <div key={d} className="plate empty" role="listitem">
-            <div className="plate-slot" />
-            <span className="plate-no">No. {plateNumber(d)}</span>
-            <span className="plate-name">{d === today ? 'Today' : 'Missed'}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
 
 const mercY = (lat: number) => -(Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI;
 
@@ -481,8 +453,9 @@ export const AtlasPanel = ({ init, px, onClose }: { init: InitResponse; px: numb
   return (
     <Panel title={<>Your atlas</>} onClose={onClose}>
       {!init.username ? (
-        <p className="lede">
-          <button className="link" onClick={() => showLoginPrompt()}>Sign in to save to your atlas</button>, a world map of everything you’ve drawn.
+        <p className="lede empty-line">
+          <Mascot size={64} />
+          <span><button className="link" onClick={() => showLoginPrompt()}>Sign in</button> and every day you draw earns a country card.</span>
         </p>
       ) : (
         <>
@@ -491,7 +464,8 @@ export const AtlasPanel = ({ init, px, onClose }: { init: InitResponse; px: numb
               ? 'The world, as only you have drawn it. Your map grows by one place a day.'
               : `You've drawn ${placed.length} places${me ? ` · average ${pct(me.avg)} · ${me.streak}-day streak` : ''}.`}
           </p>
-          <Plates entries={data?.entries ?? []} today={init.day} />
+          <CardFan entries={data?.entries ?? []} w={w} />
+          {(data?.entries.length ?? 0) > 0 && <p className="small muted fan-note">{data!.entries.length} card{data!.entries.length === 1 ? '' : 's'} in your hand. One more for every day you draw.</p>}
           <h3 className="display-sm atlas-sub">Your world</h3>
           <div className="atlas" style={{ width: w, height: h }}>
             <canvas ref={ref} role="img" aria-label={`Your map of ${placed.length} drawn places`} />

@@ -64,7 +64,8 @@ const CrowdPrint = ({ init, width }: { init: InitResponse; width: number }) => {
     const cmp = comparable(init.mode, unpack(data.answer), data.drawings.map(unpack));
     const [x0, y0, x1, y1] = bounds(cmp.answer);
     const aspect = (x1 - x0) / Math.max(1, y1 - y0);
-    const h = Math.round(Math.min(width * 1.05, 460, Math.max(width * 0.6, width / Math.max(0.4, aspect))));
+    const room = (typeof window === 'undefined' ? 900 : window.innerHeight) - 360; // keep 'Your move' above the fold
+    const h = Math.round(Math.max(220, Math.min(width * 1.05, 460, room, Math.max(width * 0.6, width / Math.max(0.4, aspect)))));
     return { ...cmp, h };
   }, [data, init.mode, width]);
 
@@ -134,19 +135,25 @@ type ResultProps = {
   onShare: () => void;
 };
 
+/** Story position per result, kept across panel visits for this session. */
+const storyAt = new Map<string, number>();
 const STEPS = 4; // your map, Reddit's map, your move, tomorrow; then the hub
 
 export const ResultView = (p: ResultProps) => {
   const { init, result, practice, officialScore, challenge } = p;
   // A fresh reveal plays the story; returning players land on the summary.
-  const [step, setStep] = useState(p.animate ? 0 : STEPS);
+  // Opening a panel (atlas, crowd) unmounts this view; come back to the same card, not the start.
+  const key = `${init.day}:${practice ? "p" : "o"}:${result.drawing}`; // a new practice drawing starts a new story
+  const [step, setStep] = useState(() => storyAt.get(key) ?? (p.animate ? 0 : STEPS));
   const go = (s: number) => {
+    storyAt.set(key, s);
     setStep(s);
     window.scrollTo({ top: 0 });
   };
   const mine = Math.round(officialScore ?? result.score); // compare what the player sees
   const who = challenge?.from ? `u/${challenge.from}` : 'your friend';
-  const big = Math.min(p.width, 340);
+  // The map gives way to the frame height so the next step never falls below the fold (Reddit's expanded view can be ~700px tall).
+  const big = Math.max(190, Math.min(p.width, 340, (typeof window === 'undefined' ? 900 : window.innerHeight) - 480));
   const next = puzzleFor(addDays(init.day, 1));
 
   const skip = step < STEPS && (
@@ -272,7 +279,7 @@ export const ResultView = (p: ResultProps) => {
         <p className="eyebrow">{result.saved ? `Card No. ${init.number} is in your atlas` : 'Sign in and this card is yours'}</p>
         <div className="plate-table">
           <div className="plate-drop">
-            <CountryCard e={plate} number={init.number} w={Math.min(190, Math.round(p.width * 0.5))} />
+            <CountryCard e={plate} w={Math.min(220, Math.round(p.width * 0.58))} lift />
           </div>
         </div>
         <div className="tomorrow-card">
@@ -311,7 +318,7 @@ export const ResultView = (p: ResultProps) => {
       </div>
       {!practice && (
         <button className="hub-card" onClick={result.saved ? p.onAtlas : () => showLoginPrompt()}>
-          <CountryCard e={card} number={init.number} w={84} />
+          <CountryCard e={card} w={84} />
           <span>
             <b>{result.saved ? 'Card earned' : 'Card waiting'}</b>
             <small>{result.saved ? `${init.name}, No. ${init.number}, is in your atlas.` : 'Sign in to keep it in your atlas.'}</small>

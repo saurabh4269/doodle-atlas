@@ -11,6 +11,7 @@ import { answerOnDrawing } from './render';
 import { buzz, sound } from './sound';
 import { Arrow, AtlasPanel, CommentSheet, CrowdPanel, GalleryPanel } from './Panels';
 import { ResultView } from './Result';
+import { Mascot } from './cards';
 
 type Overlay = null | 'crowd' | 'gallery' | 'atlas' | 'comment' | 'confirm';
 type Phase = 'loading' | 'error' | 'draw' | 'sending' | 'reveal';
@@ -343,7 +344,8 @@ const App = () => {
 
           {(phase === 'draw' || phase === 'sending') && (
             <>
-              <p className="hint">
+              <p className={`hint${firstTime ? ' how-to' : ''}`}>
+                {firstTime && <Mascot size={56} />}
                 One stroke for the mainland, one per island.
                 {strokes.length > 1 && <span className="muted"> {strokes.length}/8</span>}
               </p>

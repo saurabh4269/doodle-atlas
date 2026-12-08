@@ -1373,38 +1373,103 @@ p {
   margin: 0 auto;
 }
 
-/* collectible country card: gouache art when it exists, the player's plate otherwise */
+/* collectible country card: gouache art when it exists, the player's plate in a paper frame otherwise.
+   The strip at the bottom is drawn in code and covers the art's own %/No. slots. */
 .country-card {
+  position: relative;
   margin: 0;
-  padding: 8px 8px 0;
-  aspect-ratio: 5 / 7;
+  aspect-ratio: 3 / 4;
+  border-radius: 0.55em;
+  overflow: hidden;
+  background: #f5eedc;
+  box-shadow: 0 1px 0 rgba(23, 63, 64, 0.14), 0 0.5em 1.1em -0.45em rgba(23, 63, 64, 0.5);
+}
+.country-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+.cc-blank {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  background: var(--stock);
-  border: 1px solid color-mix(in srgb, var(--petrol) 28%, transparent);
-  border-top: 6px solid var(--accent);
-  border-radius: 6px;
-  box-shadow: 0 1px 0 rgba(23, 63, 64, 0.12), 0 6px 14px -6px rgba(23, 63, 64, 0.35);
+  align-items: center;
+  padding: 0.55em 0.55em 0;
+  background: #f5eedc;
+  border: 0.32em double color-mix(in srgb, var(--petrol) 35%, #f5eedc);
+  border-radius: inherit;
 }
-.country-card img,
-.country-card canvas {
+.cc-name {
+  font-family: 'Fraunces', serif;
+  font-weight: 800;
+  font-size: 1.45em;
+  line-height: 1.15;
+  color: var(--petrol);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0.15em 0 0.3em;
+  white-space: nowrap;
+}
+.cc-sea {
   width: 100%;
-  flex: 1 1 auto;
-  min-height: 0;
-  object-fit: cover;
-  border-radius: 3px;
+  flex: 1;
+  display: grid;
+  place-items: start center;
+  padding-top: 0.4em;
+  background: linear-gradient(#2e8c88, #24716f);
+  border-radius: 0.4em 0.4em 0 0;
 }
-.country-card figcaption {
+.cc-sea canvas {
+  border-radius: 0.3em;
+}
+.cc-strip {
+  position: absolute;
+  left: 4.5%;
+  right: 4.5%;
+  bottom: 2.5%;
+  height: 20%;
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 4px;
-  padding: 6px 2px 8px;
-  font-size: 12px;
+  gap: 0.4em;
+  padding: 0 0.55em;
+  background: #f5eedc;
+  border: 1px solid rgba(23, 63, 64, 0.18);
+  border-radius: 0.6em;
+  box-shadow: 0 1px 2px rgba(23, 63, 64, 0.18);
+  color: var(--petrol);
 }
-.country-card figcaption b {
-  font-family: var(--display, 'Fraunces', serif);
-  font-size: 1.15em;
+.cc-score {
+  font-family: 'Fraunces', serif;
+  font-weight: 800;
+  font-size: 1.6em;
+  line-height: 1;
+}
+.cc-no {
+  display: grid;
+  place-items: center;
+  min-width: 2.6em;
+  height: 1.9em;
+  padding: 0 0.45em;
+  font-weight: 700;
+  font-size: 0.95em;
+  color: #fff2da;
+  background: var(--accent);
+  border-radius: 999px;
+}
+.country-card.lift {
+  animation: card-pop 620ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+@keyframes card-pop {
+  0% { transform: translateY(18px) scale(0.86) rotate(-6deg); box-shadow: 0 0 0 rgba(23, 63, 64, 0); opacity: 0; }
+  55% { transform: translateY(-10px) scale(1.04) rotate(2deg); box-shadow: 0 1.6em 2em -0.8em rgba(23, 63, 64, 0.55); opacity: 1; }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .country-card.lift { animation: fade-in 200ms ease-out both; }
 }
 .hub-card {
   display: flex;
@@ -1430,10 +1495,40 @@ p {
 }
 .hub-card .country-card {
   flex: none;
-  padding: 4px 4px 0;
-  border-top-width: 4px;
+  transform: rotate(-4deg);
 }
-.hub-card .country-card figcaption {
-  padding: 3px 1px 4px;
-  font-size: 9px;
+/* your atlas as a fanned hand of cards */
+.card-fan {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  margin: 8px 0 0;
+}
+.fan-card {
+  position: absolute;
+  left: 50%;
+  top: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform-origin: 50% 120%;
+  transition: transform 260ms var(--ease-out);
+}
+.fan-note {
+  text-align: center;
+  margin-top: 0;
+}
+
+.mascot {
+  flex: none;
+  object-fit: contain;
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 2px 2px rgba(23, 63, 64, 0.25));
+}
+.hint.how-to,
+.empty-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }

@@ -4,7 +4,7 @@ const dir = '/Users/saurabh/.t3/projects/reddit-game-of-day/games/mental-map/.pr
 const b = page.context().browser();
 const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
 let n = 0;
-const shot = async (name) => { n++; await p.screenshot({ path: `${dir}v4-${String(n).padStart(2, '0')}-${name}-${ts}.png` }); };
+const shot = async (name) => { n++; await p.screenshot({ path: `${dir}v7-${String(n).padStart(2, '0')}-${name}-${ts}.png` }); };
 await p.goto('http://localhost:5183/');
 await p.evaluate(() => { localStorage.clear(); localStorage.setItem('mm:drew', '1'); });
 await p.reload();
@@ -34,12 +34,17 @@ for (const name of ['card2-crowd', 'card3-move', 'card4-card']) {
 }
 await p.getByRole('button', { name: /^Done/ }).first().click();
 await p.waitForTimeout(900);
-await p.screenshot({ path: `${dir}v4-${String(++n).padStart(2, '0')}-hub-${ts}.png`, fullPage: true });
+await p.screenshot({ path: `${dir}v7-${String(++n).padStart(2, '0')}-hub-${ts}.png`, fullPage: true });
+await p.getByRole('button', { name: /Your atlas/ }).first().click();
+await p.waitForTimeout(1500);
+await p.screenshot({ path: `${dir}v7-${String(++n).padStart(2, '0')}-atlas-${ts}.png`, fullPage: true });
+await p.getByRole('button', { name: /Back|Close|←/ }).first().click().catch(() => p.goBack());
+await p.waitForTimeout(600);
 await p.getByRole('button', { name: /Reddit’s/ }).first().click();
 await p.waitForTimeout(1500);
-await p.screenshot({ path: `${dir}v4-${String(++n).padStart(2, '0')}-crowd-${ts}.png`, fullPage: true });
+await p.screenshot({ path: `${dir}v7-${String(++n).padStart(2, '0')}-crowd-${ts}.png`, fullPage: true });
 const g = p.getByRole('button', { name: /gallery/i });
-if (await g.count()) { await g.first().click(); await p.waitForTimeout(1500); await p.screenshot({ path: `${dir}v4-${String(++n).padStart(2, '0')}-gallery-${ts}.png`, fullPage: true }); }
+if (await g.count()) { await g.first().click(); await p.waitForTimeout(1500); await p.screenshot({ path: `${dir}v7-${String(++n).padStart(2, '0')}-gallery-${ts}.png`, fullPage: true }); }
 await p.close();
 return ts;
 }
