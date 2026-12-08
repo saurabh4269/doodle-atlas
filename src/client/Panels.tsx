@@ -48,9 +48,14 @@ export const crowdCaption = (players: number, sampled: number, saved = true): st
       : 'No saved drawings yet. Sign in and yours becomes the first layer.'
     : players === 1
       ? saved
-        ? 'Your drawing is the first layer.'
-        : '1 drawing so far. Darker areas mean more agreement.'
-      : `${players} drawings${sampled < players ? ` (${sampled} shown)` : ''}. Darker areas mean more agreement.`;
+        ? 'Yours is the first drawing. Every new one adds a layer.'
+        : '1 drawing so far. Every new one adds a layer.'
+      : players < THIN_CROWD
+        ? `${players} drawings so far. Every new one adds a layer.`
+        : `${players} drawings${sampled < players ? ` (${sampled} shown)` : ''}. Darker areas mean more agreement.`;
+
+/** Below this many players the crowd map is honest but thin, so we ask for more drawings. */
+export const THIN_CROWD = 10;
 
 const Panel = ({ title, onClose, children, back = 'Back' }: { title: ReactNode; onClose: () => void; children: ReactNode; back?: string }) => {
   useEffect(() => {

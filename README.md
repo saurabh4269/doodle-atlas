@@ -89,6 +89,13 @@ npm run dev                      # devvit playtest
 npm run deploy                   # type-check, lint, upload
 ```
 
+## Daily posts: how they appear, and the fallback
+
+- **Normal path:** the scheduler task `daily-post` (cron `1 0 * * *`, i.e. 00:01 UTC) calls `createDailyPostIfMissing()`. It creates the day's post once (`post:{day}` in Redis), pins the app's prompt comment, puts the post in sticky slot 1 and unpins yesterday's.
+- **If no post has appeared by about 00:15 UTC:** a moderator opens the subreddit's ⋯ menu and picks **Post today's Doodle Atlas**. It is idempotent, so a late scheduler run can't create a duplicate.
+- **A missed earlier day:** use the ⋯ menu → **Post a past Doodle Atlas day** and pick the date. Past days are posted as archive plates (the card says *archive*); they don't take the sticky slot, and their counts start from the real plays on that post.
+- **Check:** `npx devvit logs <subreddit>` shows `daily-post: created t3_…` or `already existed`.
+
 ## AI assistance disclosure
 
 This project was built during the hackathon with an AI coding assistant (Claude, by Anthropic) working under the direction of the team. The assistant wrote most of the code, the design document and these docs; the team set the concept, reviewed the work and made the decisions. No AI runs inside the app. The one theme illustration (the cut-paper coast scene on the feed card, `src/client/assets/cut-paper.webp`) was generated with an image model; the UI is hand-built in code (canvas/SVG/CSS), and every outline is Natural Earth data.

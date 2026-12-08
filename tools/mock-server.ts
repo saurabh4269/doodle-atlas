@@ -1,7 +1,7 @@
 // LOCAL TEST HARNESS ONLY. Serves dist/client and fakes /api/* with real scoring and an
 // in-memory store, seeded with synthetic "players" so the composite can be eyeballed.
 // Nothing here ships: the Devvit server (src/server) is the real backend.
-// Run: node --import ./tests/resolve-ts.mjs --experimental-strip-types tools/mock-server.ts [day] [--fresh] [--logged-out]
+// Run: node --import ./tests/resolve-ts.mjs --experimental-strip-types tools/mock-server.ts [day] [--fresh] [--seed=N] [--logged-out]
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,7 +49,8 @@ const seedDay = (d: string, n: number) => {
   }
   return m;
 };
-store.set(day, seedDay(day, fresh ? 0 : 37));
+const seedArg = process.argv.find((x) => x.startsWith('--seed='));
+store.set(day, seedDay(day, fresh ? 0 : seedArg ? Number(seedArg.slice(7)) : 37));
 store.set(addDays(day, -1), seedDay(addDays(day, -1), 52));
 
 const stats = (d: string) => {

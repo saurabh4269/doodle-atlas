@@ -5,7 +5,7 @@ import { addDays, kindLabel, MODE_LABEL, puzzleFor } from '../shared/day';
 import { bounds, unpack, type Shape } from '../shared/geo';
 import type { Challenge } from './lib';
 import { api } from './lib';
-import { Arrow, crowdCaption } from './Panels';
+import { Arrow, crowdCaption, THIN_CROWD } from './Panels';
 import { C, comparable, composite, fitRect, fitView, overlap, pathData, setupCanvas, type View } from './render';
 import type { RevealData } from './Sheet';
 
@@ -39,7 +39,7 @@ const YourOverlay = ({ reveal, size, animate }: { reveal: RevealData; size: numb
 };
 
 /** "Reddit's Italy": the real crowd density print, with honest small-sample copy. */
-const CrowdPrint = ({ init, width, saved }: { init: InitResponse; width: number; saved: boolean }) => {
+const CrowdPrint = ({ init, width, saved, onShare }: { init: InitResponse; width: number; saved: boolean; onShare?: (() => void) | undefined }) => {
   const [data, setData] = useState<CrowdResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -100,6 +100,11 @@ const CrowdPrint = ({ init, width, saved }: { init: InitResponse; width: number;
         </div>
       )}
       {data.drawings.length >= 2 && <p className="small muted">Ink line = at least half the drawings</p>}
+      {onShare && data.players < THIN_CROWD && (
+        <button className="link thin-ask" onClick={onShare}>
+          Challenge a friend to add a layer
+        </button>
+      )}
     </>
   );
 };
@@ -158,6 +163,32 @@ export const ResultView = (p: ResultProps) => {
           <span><i className="k-miss" />Missed</span>
         </div>
 
+        {/* The next move sits right under the score, above the fold at 390 px. */}
+        <div className="act-row">
+          {!practice && (
+            <button className="btn outline" onClick={p.onShare}>
+              Challenge a friend
+            </button>
+          )}
+          {result.saved && !practice && (
+            <button className="btn outline" onClick={p.onComment} disabled={p.commented}>
+              {p.commented ? 'Commented' : 'Comment score'}
+            </button>
+          )}
+          {practice ? (
+            <button className="btn outline" onClick={p.onPractice}>
+              Practice again
+            </button>
+          ) : (
+            <button className="btn outline icon-only" onClick={p.onPractice} aria-label="Practice again" title="Practice again">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M15.5 6.5A6.5 6.5 0 1 0 16.5 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
+                <path d="M16.5 2.5v4.5H12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
+              </svg>
+            </button>
+          )}
+        </div>
+
         <div className="progress">
           {practice ? (
             <p>Practice drawing. Your first try{officialScore !== null ? ` (${pct(officialScore)})` : ''} is the one that counts.</p>
@@ -197,23 +228,11 @@ export const ResultView = (p: ResultProps) => {
 
       <section className="result-crowd" aria-label={`Reddit’s ${init.name}`}>
         <h2 className="display">Reddit’s {init.name}</h2>
-        <CrowdPrint init={init} width={p.width} saved={result.saved} />
+        <CrowdPrint init={init} width={p.width} saved={result.saved} onShare={practice ? undefined : p.onShare} />
         <button className="btn primary wide" onClick={p.onCrowd}>
           <span>Explore the crowd map</span>
           <Arrow />
         </button>
-        <div className="btn-row">
-          {!practice && (
-            <button className="btn outline" onClick={p.onShare}>
-              Challenge a friend
-            </button>
-          )}
-          {result.saved && !practice && (
-            <button className="btn outline" onClick={p.onComment} disabled={p.commented}>
-              {p.commented ? 'Commented' : 'Comment my score'}
-            </button>
-          )}
-        </div>
         <Tomorrow day={init.day} />
         <div className="link-row">
           {result.saved ? (

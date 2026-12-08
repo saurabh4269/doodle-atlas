@@ -160,6 +160,18 @@ p {
   box-shadow: 0 1px 0 rgba(23, 63, 64, 0.35);
   transform: rotate(-4deg);
 }
+/* the day's edition, set in its own accent: the first thing that differs day to day */
+.plate-tag {
+  padding: 3px 8px 2px;
+  background: var(--accent);
+  color: var(--on-accent, var(--stock));
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 1px 2px 0 rgba(23, 63, 64, 0.22);
+  transform: rotate(-1.5deg);
+}
 .icon-btn {
   width: 34px;
   height: 34px;
@@ -257,6 +269,30 @@ p {
   padding: 0 12px;
   font-size: 16px;
   white-space: nowrap;
+}
+.act-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.act-row .btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 14.5px;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  justify-content: center;
+}
+.act-row .btn.icon-only {
+  flex: 0 0 44px;
+  padding: 0;
+}
+.thin-ask {
+  margin-top: 8px;
+  font-size: 15.5px;
+  font-weight: 600;
 }
 .link-row {
   display: flex;
@@ -941,6 +977,8 @@ p {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  /* each day's paper is tinted with its accent, so No. 1 and No. 2 read as different sheets */
+  background: color-mix(in srgb, var(--accent) 13%, var(--stock));
   max-width: 760px;
   margin: 0 auto;
   padding: 0 20px 16px;
@@ -955,10 +993,12 @@ p {
 }
 .card-art {
   position: relative;
-  flex: 1 1 184px;
-  min-height: 92px;
-  max-height: 200px;
-  margin: 0 -20px;
+  flex: 1 1 150px;
+  min-height: 84px;
+  max-height: 156px;
+  margin: 14px 0 0;
+  padding: 7px;
+  background: var(--accent); /* the plate's colour as a mat around the print */
   overflow: hidden;
 }
 .card-art img {
@@ -967,17 +1007,7 @@ p {
   object-fit: cover;
   display: block;
 }
-/* the day's accent as a torn paper strip along the print */
-.card-art::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 9px;
-  background: var(--accent);
-  clip-path: polygon(0 55%, 4% 20%, 9% 60%, 15% 25%, 22% 55%, 28% 15%, 35% 50%, 41% 30%, 48% 62%, 55% 22%, 61% 55%, 68% 18%, 74% 50%, 81% 28%, 87% 60%, 93% 20%, 100% 50%, 100% 100%, 0 100%);
-}
+
 .card-copy {
   padding-top: 16px;
   min-width: 0;
@@ -1033,7 +1063,7 @@ p {
     padding-top: 16px;
   }
   .card-art {
-    flex: 0 0 44%;
+    flex: 0 0 34%;
     max-height: none;
     margin: 0;
   }
@@ -1058,9 +1088,7 @@ p {
     height: 99px;
     min-height: 0;
     margin: 0;
-  }
-  .card-art::after {
-    height: 6px;
+    padding: 5px;
   }
   .card-copy {
     flex: 1;

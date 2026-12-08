@@ -4,7 +4,7 @@ import { context, requestExpandedMode } from '@devvit/web/client';
 import { StrictMode, useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { CardResponse } from '../shared/api';
-import { accentFor, artFrameFor, isDayKey, MODE_LABEL, puzzleFor, stampDay, todayKey } from '../shared/day';
+import { accentVars, artFrameFor, isDayKey, MODE_LABEL, puzzleFor, stampDay, todayKey } from '../shared/day';
 import art from './assets/cut-paper.webp';
 import { api, readChallenge } from './lib';
 import { Arrow, MiniComposite } from './Panels';
@@ -35,12 +35,12 @@ const Splash = () => {
   const frame = artFrameFor(p.day);
 
   return (
-    <main className="card" style={{ '--accent': accentFor(p.day).hex } as CSSProperties}>
+    <main className="card" style={accentVars(p.day) as CSSProperties}>
       <header className="masthead">
         <span className="brand">Doodle Atlas</span>
         <span className="date">
-          <i className="tile" aria-hidden="true" />
-          No. {p.number} · {stampDay(p.day)}
+          <span className="plate-tag">Plate No. {p.number}</span>
+          {stampDay(p.day)}
           {archive && ' · archive'}
         </span>
       </header>

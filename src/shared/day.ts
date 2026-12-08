@@ -68,15 +68,22 @@ export const kindLabel = (s: ShapeInfo): string =>
  * One fixed frame, new paper every day: each plate gets an accent colour from a 7-colour rotation,
  * so consecutive posts in the feed read as different days. Keyed by plate number.
  */
+/** Per-day accent; `on` is the text colour that passes 4.5:1 on it (checked by script). */
 export const ACCENTS = [
-  { name: 'apricot', hex: '#E07A45' },
-  { name: 'lagoon', hex: '#2C8584' },
-  { name: 'rust', hex: '#AB422D' },
-  { name: 'ochre', hex: '#C39028' },
-  { name: 'sage', hex: '#6D9C80' },
-  { name: 'harbour', hex: '#3E6E9E' },
-  { name: 'plum', hex: '#8A4E6B' },
+  { name: 'apricot', hex: '#E07A45', on: '#10292A' },
+  { name: 'lagoon', hex: '#24716F', on: '#FFF2DA' },
+  { name: 'rust', hex: '#AB422D', on: '#FFF2DA' },
+  { name: 'ochre', hex: '#C39028', on: '#10292A' },
+  { name: 'sage', hex: '#6D9C80', on: '#10292A' },
+  { name: 'harbour', hex: '#3E6E9E', on: '#FFF2DA' },
+  { name: 'plum', hex: '#8A4E6B', on: '#FFF2DA' },
 ] as const;
+
+/** CSS custom properties for a day's accent. */
+export const accentVars = (day: string): Record<string, string> => {
+  const a = accentFor(day);
+  return { '--accent': a.hex, '--on-accent': a.on };
+};
 
 export const accentFor = (day: string) => ACCENTS[((plateNumber(day) % 7) + 7) % 7]!;
 

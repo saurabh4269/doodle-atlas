@@ -3,7 +3,7 @@ import './index.css';
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ClaimResponse, InitResponse, Reveal, SubmitResponse } from '../shared/api';
-import { accentFor, MODE_LABEL, stampDay } from '../shared/day';
+import { accentVars, MODE_LABEL, stampDay } from '../shared/day';
 import { simplifyRing, unpack, type Shape } from '../shared/geo';
 import { api, readChallenge, shareChallenge, storage } from './lib';
 import { Sheet, type RevealData } from './Sheet';
@@ -250,12 +250,12 @@ const App = () => {
   if (overlay === 'atlas') return <AtlasPanel init={init} px={px} onClose={() => open(null)} />;
 
   return (
-    <main className="page" style={{ '--accent': accentFor(init.day).hex } as CSSProperties}>
+    <main className="page" style={accentVars(init.day) as CSSProperties}>
       <header className="masthead">
         <span className="brand">Doodle Atlas</span>
         <span className="date">
-          <i className="tile" aria-hidden="true" />
-          No. {init.number} · {stampDay(init.day)}
+          <span className="plate-tag">No. {init.number}</span>
+          {stampDay(init.day)}
           {!init.isToday && ' · archive'}
         </span>
         <button
