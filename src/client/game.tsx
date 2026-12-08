@@ -301,7 +301,7 @@ const App = () => {
         {phase === 'reveal' && result && (stage === 'stamp' || stage === null) && (
           <div className={`stamp ${result.score >= 80 ? 'gilt' : ''}`} aria-live="polite">
             <span className="stamp-num">{pct(result.score)}</span>
-            <span className="stamp-cap">{result.counted || init.mine || !result.saved ? 'match' : 'practice'}</span>
+            <span className="stamp-cap">{practice && !result.counted ? 'practice' : 'match'}</span>
           </div>
         )}
         {phase === 'reveal' && (stage === 'tint' || stage === 'stamp' || stage === null) && (
