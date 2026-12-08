@@ -60,7 +60,7 @@ Older screenshots of the first version (desktop) are also in `media/`.
 
 ## Devvit features used
 
-Devvit Web (React client + Hono server), inline `default` entry + expanded `game` entry (`requestExpandedMode`), `postData`, Redis (hashes, sorted sets, `hSetNX` for race-safe first plays, `hIncrBy`, TTLs), scheduler cron, `onAppInstall` trigger, moderator menu items and a menu form, `reddit.submitCustomPost`, `submitComment` with `runAs: 'APP'` + `distinguish(true)` for the pinned prompt and `runAs: 'USER'` for player comments, `getModerators`, `getCurrentUsername`, `showLoginPrompt`.
+Devvit Web (React client + Hono server), inline `default` entry + expanded `game` entry (`requestExpandedMode`), `postData`, Redis (hashes, sorted sets, `hSetNX` for race-safe first plays, `hIncrBy`, TTLs), scheduler cron (plus backup runs), `onAppInstall` trigger, Redis `SET NX` lock, moderator menu items and a menu form, `reddit.submitCustomPost`, `submitComment` with `runAs: 'APP'` + `distinguish(true)` for the pinned prompt and `runAs: 'USER'` for player comments, `getModerators`, `getCurrentUsername`, `showLoginPrompt`.
 
 ## Architecture
 
@@ -74,8 +74,12 @@ src/shared/day.ts        UTC day keys, plate numbers, weekly modes
 src/server/routes/api.ts init, card, submit, crowd, gallery, react, report, remove, atlas, comment
 src/server/core/game.ts  Redis model (see DESIGN.md §4)
 src/client/Sheet.tsx     drawing surface + reveal timeline
-src/client/render.ts     pencil, overlap, banded density composite, marching squares
-src/client/Panels.tsx    crowd, gallery, atlas, comment sheet
+src/client/render.ts     pencil, overlap (missed hatch, added dots), acetate crowd composite, marching squares
+src/client/Result.tsx    story cards (your map, Reddit's map, your move, card + tomorrow) and the summary hub
+src/client/replay.ts     Watch Reddit draw: timed tracks, one clock, acetate layers, pencil chorus
+src/client/cards.tsx     country cards (art + real score strip, paper-frame fallback), fanned atlas hand, mascot
+src/client/senses.ts, sfx.ts   WebAudio sound + haptics engine and the Doodle Atlas preset (copied from the shared engine)
+src/client/Panels.tsx    crowd map, gallery, atlas, comment sheet
 src/client/splash.tsx    the feed card
 tools/mock-server.ts     local harness (fake players, for screenshots only; never shipped)
 ```
