@@ -127,7 +127,7 @@ export const MiniComposite = ({ px, mode, answer, drawings }: { px: number; mode
 
 type Layers = { wash: boolean; truth: boolean; mine: boolean };
 
-export const CrowdPanel = ({ init, px, official, onClose, onGallery, onShare }: { init: InitResponse; px: number; official: number | null; onClose: () => void; onGallery: () => void; onShare?: () => void }) => {
+export const CrowdPanel = ({ init, px, official, autoplay = false, onClose, onGallery, onShare }: { init: InitResponse; px: number; official: number | null; autoplay?: boolean; onClose: () => void; onGallery: () => void; onShare?: () => void }) => {
   const [data, setData] = useState<CrowdResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [layers, setLayers] = useState<Layers>({ wash: true, truth: true, mine: true });
@@ -180,6 +180,17 @@ export const CrowdPanel = ({ init, px, official, onClose, onGallery, onShare }: 
       setPlayed(true);
     });
   };
+
+  // Opened from the feed card's "Watch Reddit draw": play once the drawings are in.
+  const auto = useRef(autoplay);
+  const autoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(autoTimer.current), []);
+  useEffect(() => {
+    if (auto.current && prepared && REPLAY_ON && prepared.drawings.length) {
+      auto.current = false;
+      autoTimer.current = setTimeout(watch, 350);
+    }
+  });
 
   const toggle = (k: keyof Layers) => setLayers((l) => ({ ...l, [k]: !l[k] }));
 

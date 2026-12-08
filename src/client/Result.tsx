@@ -391,7 +391,7 @@ export const ResultView = (p: ResultProps) => {
         <button className="hub-row" onClick={p.onCrowd}>
           <span>
             <b>Reddit’s {init.name}</b>
-            <small>Crowd map and gallery</small>
+            <small>Crowd map, gallery and ▶ Watch Reddit draw</small>
           </span>
           <Arrow />
         </button>

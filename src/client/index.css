@@ -1559,3 +1559,9 @@ p {
 .replay-note {
   margin: -4px 0 0;
 }
+
+.cta-watch {
+  margin-top: 8px;
+  justify-content: center;
+  font-size: 15px;
+}

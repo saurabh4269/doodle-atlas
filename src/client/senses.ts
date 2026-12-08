@@ -99,6 +99,10 @@ export function haptic(pattern: number | number[]) {
     // WebKit's native switch can give one system tick during a user gesture.
     // Do not turn scheduled heartbeats or patterns into synthetic label clicks.
     if (typeof pattern !== 'number' || pattern <= 0 || !navigator.userActivation?.isActive) return;
+    // Clicking the switch label moves focus to its input. Never do that while the player
+    // is typing in a field (it ate keystrokes in Type or Die on iOS Safari).
+    const active = document.activeElement as HTMLElement | null;
+    if (active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return;
     if (!switchLabel) {
       const input = document.createElement('input');
       if (!('switch' in input)) return;

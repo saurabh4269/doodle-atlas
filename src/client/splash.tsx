@@ -29,6 +29,15 @@ const Splash = () => {
   }, []);
 
   const play = (e: MouseEvent<HTMLButtonElement>) => requestExpandedMode(e.nativeEvent, 'game');
+  // Open straight onto the crowd map and play the replay (the game reads this once).
+  const watch = (e: MouseEvent<HTMLButtonElement>) => {
+    try {
+      localStorage.setItem('mm:intent', 'watch');
+    } catch {
+      // storage blocked: the game just opens normally
+    }
+    requestExpandedMode(e.nativeEvent, 'game');
+  };
   const y = card?.yesterday;
   const played = card?.myScore != null;
   const archive = p.day !== todayKey();
@@ -70,7 +79,7 @@ const Splash = () => {
               <p className="card-meta">
                 {card.players === 0
                   ? 'Nobody has drawn it yet.'
-                  : `${card.players} drew it${card.avg !== null ? ` · average ${Math.round(card.avg)}%` : ''}`}
+                  : `${card.players} drew it${card.avg !== null ? ` · average ${Math.round(card.avg)}%` : ''}${played ? '' : '. Draw yours, then watch Reddit draw it.'}`}
               </p>
             )
           )}
@@ -92,6 +101,11 @@ const Splash = () => {
         <span>{played ? `You: ${Math.round(card!.myScore!)}% · See Reddit’s ${p.shape.name}` : `Draw ${p.shape.name}`}</span>
         <Arrow />
       </button>
+      {played && card && card.players > 0 && (
+        <button className="btn outline wide cta-watch" onClick={watch}>
+          ▶ Watch Reddit draw {card.players === 1 ? '(1 drawing so far)' : `(${card.players} drawings)`}
+        </button>
+      )}
     </main>
   );
 };

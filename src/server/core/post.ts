@@ -56,11 +56,22 @@ export const pinPrompt = async (postId: string, name: string, mode: string) => {
   }
 };
 
-/** Used by the daily scheduler: one post per day, even if the job fires twice. */
-export const createDailyPostIfMissing = async () => {
+/**
+ * One post per day, whoever asks first: the 00:01 UTC scheduler, its two backup runs, the install
+ * trigger, or the first visitor of a new UTC day (api /init). A short Redis lock (SET NX with a
+ * token we read back; SetOptions.nx in reddit/docs/docs/api/public-api/type-aliases/SetOptions.md)
+ * stops two callers racing into a duplicate post.
+ */
+export const createDailyPostIfMissing = async (): Promise<{ id: string | null; created: boolean }> => {
   const day = todayKey();
   const existing = await redis.get(`post:${day}`);
   if (existing) return { id: existing, created: false };
+  const lock = `lock:post:${day}`;
+  const token = `${Date.now()}:${Math.random().toString(36).slice(2)}`;
+  await redis.set(lock, token, { nx: true, expiration: new Date(Date.now() + 10 * 60_000) });
+  if ((await redis.get(lock)) !== token) return { id: null, created: false }; // someone else is posting
+  const again = await redis.get(`post:${day}`);
+  if (again) return { id: again, created: false };
   const post = await createPost(day);
   return { id: post.id, created: true };
 };

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context } from '@devvit/web/server';
-import { createPost } from '../core/post';
+import { createDailyPostIfMissing, createPost } from '../core/post';
 import { isDayKey, plateNumber, todayKey } from '../../shared/day';
 
 export const menu = new Hono();
@@ -13,7 +13,10 @@ const go = (postId: string): UiResponse => ({
 // Moderator: post today's plate now (the scheduler also does this daily at 00:01 UTC).
 menu.post('/post-create', async (c) => {
   try {
-    return c.json<UiResponse>(go((await createPost()).id), 200);
+    // Same path as the scheduler: never a second post for today; opens the existing one instead.
+    const r = await createDailyPostIfMissing();
+    if (!r.id) return c.json<UiResponse>({ showToast: 'Today’s post is being created. Try again in a moment.' }, 200);
+    return c.json<UiResponse>(go(r.id), 200);
   } catch (error) {
     console.error(`Error creating post: ${error}`);
     return c.json<UiResponse>({ showToast: 'Failed to create post' }, 400);

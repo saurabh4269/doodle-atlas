@@ -48,6 +48,14 @@
       "daily-post": {
         "endpoint": "/internal/scheduler/daily-post",
         "cron": "1 0 * * *"
+      },
+      "daily-post-backup": {
+        "endpoint": "/internal/scheduler/daily-post",
+        "cron": "16 0 * * *"
+      },
+      "daily-post-late": {
+        "endpoint": "/internal/scheduler/daily-post",
+        "cron": "1 1 * * *"
       }
     }
   },

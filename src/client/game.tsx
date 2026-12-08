@@ -72,6 +72,7 @@ const App = () => {
   const [stage, setStage] = useState<'ink' | 'tint' | 'stamp' | null>(null);
   const [liveReveal, setLiveReveal] = useState(false);
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const [autoWatch, setAutoWatch] = useState(false);
   const savedScroll = useRef(0);
   const [toast, setToast] = useState<string | null>(null);
   const [ghost, setGhost] = useState(() => storage.get('mm:drew') !== '1');
@@ -116,6 +117,11 @@ const App = () => {
         if (data.mine) {
           setResult(data.mine);
           setPhase('reveal');
+          if (storage.get('mm:intent') === 'watch') {
+            storage.set('mm:intent', '');
+            setAutoWatch(true);
+            setOverlay('crowd');
+          }
         } else {
           const saved = storage.get(`mm:strokes:${data.day}`);
           if (saved) {
@@ -284,7 +290,7 @@ const App = () => {
   if (overlay === 'crowd' && result) {
     return (
       <>
-        <CrowdPanel init={init} px={px} official={officialScore} onClose={() => open(null)} onGallery={() => open('gallery')} onShare={share} />
+        <CrowdPanel init={init} px={px} official={officialScore} autoplay={autoWatch} onClose={() => open(null)} onGallery={() => open('gallery')} onShare={share} />
         {toastEl}
       </>
     );

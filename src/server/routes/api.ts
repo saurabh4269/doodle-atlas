@@ -37,7 +37,7 @@ import {
   report,
   topAndShame,
 } from '../core/game';
-import { pinPrompt } from '../core/post';
+import { createDailyPostIfMissing, pinPrompt } from '../core/post';
 
 export const api = new Hono();
 
@@ -149,6 +149,8 @@ const safe = async <T>(label: string, fallback: T, f: () => Promise<T>, errors: 
 
 api.get('/init', async (c) => {
   const errors: string[] = [];
+  // Backup for the scheduler: the first visitor of a new UTC day makes sure today's post exists.
+  await safe('daily-post', null, async () => ((await redis.get(`post:${todayKey()}`)) ? null : createDailyPostIfMissing()), errors);
   try {
     const day = postDay();
     const p = puzzleFor(day);
