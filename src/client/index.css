@@ -328,12 +328,26 @@ p {
 .controls .btn {
   white-space: nowrap;
   font-size: 16px;
+  min-width: 0;
 }
 .controls .btn.outline {
+  flex: 0 0 auto;
   padding: 0 13px;
 }
 .controls .btn.primary {
+  flex: 1 1 auto;
   gap: 10px;
+  padding: 0 14px;
+  justify-content: center;
+}
+/* Undo + Clear + a 14-character label need ~350 px; below that, drop the arrow, not the words. */
+@media (max-width: 400px) {
+  .controls .btn.outline {
+    padding: 0 10px;
+  }
+  .controls .btn.primary .arrow {
+    display: none;
+  }
 }
 .sending {
   position: absolute;

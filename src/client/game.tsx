@@ -17,7 +17,8 @@ type Phase = 'loading' | 'error' | 'draw' | 'sending' | 'reveal';
 
 const useSheetSize = () => {
   const calc = () => {
-    const w = Math.min(window.innerWidth - 40, 560); // 20 px page margins
+    // clientWidth, not innerWidth: desktop Safari's scrollbar would make the column 15 px too wide.
+    const w = Math.min(document.documentElement.clientWidth - 40, 560); // 20 px page margins
     const h = window.innerHeight - 280; // room for header, prompt + controls
     return Math.max(260, Math.floor(Math.min(w, Math.max(h, 300))));
   };
@@ -188,7 +189,8 @@ const App = () => {
     setStage(null);
     setStrokes([]);
     setPhase('draw');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Instant, after the draw screen has rendered: a smooth scroll gets cut short by the re-layout.
+    requestAnimationFrame(() => window.scrollTo({ top: 0 }));
   };
 
   if (phase === 'loading' || !init) {
@@ -280,7 +282,7 @@ const App = () => {
           reveal={reveal}
           width={px}
           animate={animateResult}
-          practice={!result.counted && !init.mine && result.saved}
+          practice={practice && !result.counted}
           officialScore={officialScore}
           commented={commented}
           challenge={challenge}
