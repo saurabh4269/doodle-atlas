@@ -8,7 +8,7 @@ import { api } from './lib';
 import { Arrow, THIN_CROWD } from './Panels';
 import { CountryCard } from './cards';
 import * as sfx from './sfx';
-import { REPLAY_ON, TARGET, buildTracks, playReplay, type ReplayHandle } from './replay';
+import { REPLAY_ON, TARGET, buildTracks, playReplay, replayNote, type ReplayHandle } from './replay';
 import { C, comparable, composite, fitRect, fitView, overlap, pathData, setupCanvas, type View } from './render';
 import type { RevealData } from './Sheet';
 
@@ -173,12 +173,6 @@ type ResultProps = {
 /** Story position per result, kept across panel visits for this session. */
 const storyAt = new Map<string, number>();
 const heard = new Set<string>();
-/** Honest caption for the replay: how many drawings, and which ones have real timing. */
-const replayNote = (n: number, timed: number, sped: boolean) => {
-  const who = n === 1 ? 'The only drawing so far, redrawn' : `All ${n} drawings redrawn at once`;
-  const pace = timed === n ? `at the speed ${n === 1 ? 'the pencil' : 'each pencil'} really moved${sped ? ' (sped up)' : ''}` : timed === 0 ? 'at an even pace (these were drawn before timing was recorded)' : `at real pencil speed${sped ? ' (sped up)' : ''}; ${n - timed} older one${n - timed === 1 ? '' : 's'} at an even pace`;
-  return `${who} ${pace}.`;
-};
 const STEPS = 4; // your map, Reddit's map, your move, tomorrow; then the hub
 
 export const ResultView = (p: ResultProps) => {

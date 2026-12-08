@@ -13,9 +13,10 @@ import type {
 import type { Mode } from '../shared/catalog.gen';
 import { SHAPES } from '../shared/catalog.gen';
 import { accentFor, prettyDay } from '../shared/day';
-import { alignTo, mapShape, shapeArea, shapeCentroid, unpack, type Shape } from '../shared/geo';
+import { alignTo, mapShape, shapeArea, shapeCentroid, unpack, unpackTiming, type Shape } from '../shared/geo';
 import { api } from './lib';
 import { CardFan, Mascot } from './cards';
+import { REPLAY_ON, TARGET, buildTracks, playReplay, replayNote, type ReplayHandle } from './replay';
 import {
   answerOnDrawing,
   C,
@@ -130,8 +131,12 @@ export const CrowdPanel = ({ init, px, official, onClose, onGallery, onShare }: 
   const [data, setData] = useState<CrowdResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [layers, setLayers] = useState<Layers>({ wash: true, truth: true, mine: true });
+  const [playing, setPlaying] = useState(false);
+  const [played, setPlayed] = useState(false);
+  const handle = useRef<ReplayHandle | null>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   const size = Math.min(px, 560);
+  useEffect(() => () => handle.current?.stop(), []);
 
   useEffect(() => {
     api<CrowdResponse>('/api/crowd?revealed=1').then(setData).catch((e: Error) => setErr(e.message));
@@ -142,20 +147,39 @@ export const CrowdPanel = ({ init, px, official, onClose, onGallery, onShare }: 
     const cmp = comparable(init.mode, unpack(data.answer), data.drawings.map(unpack));
     const mine = data.mine ? comparable(init.mode, unpack(data.answer), [unpack(data.mine)]).drawings[0]! : null;
     const nb = init.mode === 'fill' ? init.neighbours.map((n) => unpack(n.p)) : [];
-    return { ...cmp, mine, nb };
+    const timings = data.drawings.map(unpackTiming);
+    const tracks = buildTracks(cmp.drawings, timings);
+    const sped = Math.max(0, ...tracks.map((t) => t.end)) > TARGET;
+    return { ...cmp, mine, nb, timings, tracks, sped };
   }, [data, init]);
 
   useEffect(() => {
     const cv = ref.current;
-    if (!cv || !prepared) return;
+    if (!cv || !prepared || playing) return;
     const ctx = setupCanvas(cv, size);
     const v: View = frameFor(init.mode, prepared.answer, size);
-    paper(ctx, size, init.mode !== 'fill');
-    if (prepared.nb.length) drawNeighbours(ctx, prepared.nb, sheetView(size), init.neighbours.map((n) => n.n), size);
+    paintBase(ctx);
     if (layers.wash) composite(ctx, prepared.drawings, v, size, { acetate: true });
     if (layers.truth) inkOn(ctx, prepared.answer, v, 1, 1.6);
     if (layers.mine && prepared.mine) prepared.mine.forEach((r, i) => pencil(ctx, r, v, { close: true, width: 2.2, dash: [7, 5], seed: i + 1 }));
-  }, [prepared, layers, size, init.mode]);
+  }, [prepared, layers, size, init.mode, playing]);
+
+  function paintBase(ctx: CanvasRenderingContext2D) {
+    paper(ctx, size, init.mode !== 'fill');
+    if (prepared?.nb.length) drawNeighbours(ctx, prepared.nb, sheetView(size), init.neighbours.map((n) => n.n), size);
+  }
+  const watch = () => {
+    const cv = ref.current;
+    if (!cv || !prepared) return;
+    handle.current?.stop();
+    const ctx = setupCanvas(cv, size);
+    setPlaying(true);
+    handle.current = playReplay(ctx, prepared.tracks, frameFor(init.mode, prepared.answer, size), () => paintBase(ctx), () => {
+      handle.current = null;
+      setPlaying(false);
+      setPlayed(true);
+    });
+  };
 
   const toggle = (k: keyof Layers) => setLayers((l) => ({ ...l, [k]: !l[k] }));
 
@@ -168,7 +192,13 @@ export const CrowdPanel = ({ init, px, official, onClose, onGallery, onShare }: 
           <p className="lede">{crowdCaption(data.players, data.sampled)}</p>
           <div className="sheet crowd-sheet" style={{ width: size, height: size }}>
             <canvas ref={ref} className="sheet-layer" role="img" aria-label={`Composite of ${data.sampled} drawings of ${init.name}`} />
+            {REPLAY_ON && data.drawings.length > 0 && (
+              <button className="watch-btn" onClick={playing ? () => handle.current?.stop() : watch} aria-pressed={playing}>
+                {playing ? '■ Stop' : played ? '↻ Watch again' : '▶ Watch Reddit draw'}
+              </button>
+            )}
           </div>
+          {REPLAY_ON && (playing || played) && prepared && <p className="small muted replay-note">{replayNote(prepared.drawings.length, prepared.timings.filter(Boolean).length, prepared.sped)}</p>}
           <div className="layer-toggles" role="group" aria-label="Layers">
             <button aria-pressed={layers.wash} onClick={() => toggle('wash')}><i className="sw sw-wash" />Crowd</button>
             <button aria-pressed={layers.truth} onClick={() => toggle('truth')}><i className="sw sw-ink" />Real</button>

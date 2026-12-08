@@ -176,3 +176,10 @@ export const playReplay = (
   raf = requestAnimationFrame(frame);
   return { stop: finish };
 };
+
+/** Honest caption for the replay: how many drawings, and which ones have real timing. */
+export const replayNote = (n: number, timed: number, sped: boolean) => {
+  const who = n === 1 ? 'The only drawing so far, redrawn' : `All ${n} drawings redrawn at once`;
+  const pace = timed === n ? `at the speed ${n === 1 ? 'the pencil' : 'each pencil'} really moved${sped ? ' (sped up)' : ''}` : timed === 0 ? 'at an even pace (these were drawn before timing was recorded)' : `at real pencil speed${sped ? ' (sped up)' : ''}; ${n - timed} older one${n - timed === 1 ? '' : 's'} at an even pace`;
+  return `${who} ${pace}.`;
+};
