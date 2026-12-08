@@ -165,6 +165,7 @@ api.get('/init', async (c) => {
     ]);
     if (errors.length) console.error('init partial failures', errors);
     const stored = userId && mine ? await readDrawing(day, userId) : null;
+    const todayPost = day === todayKey() ? null : await safe('todayPost', null, () => redis.get(`post:${todayKey()}`).then((x) => x ?? null), errors);
     return c.json<InitResponse>({
       type: 'init',
       ...header(day),
@@ -178,6 +179,7 @@ api.get('/init', async (c) => {
       me,
       commented: !!stored?.c,
       yesterday,
+      todayPost,
     });
   } catch (error) {
     console.error('init failed', error, errors);

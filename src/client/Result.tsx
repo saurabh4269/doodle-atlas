@@ -1,7 +1,7 @@
-import { showLoginPrompt } from '@devvit/web/client';
+import { context, navigateTo, showLoginPrompt } from '@devvit/web/client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AtlasEntry, CrowdResponse, InitResponse, Reveal } from '../shared/api';
-import { addDays, puzzleFor, tomorrowClue } from '../shared/day';
+import { addDays, puzzleFor, todayKey, tomorrowClue } from '../shared/day';
 import { bounds, unpack, unpackTiming, type Shape } from '../shared/geo';
 import type { Challenge } from './lib';
 import { api } from './lib';
@@ -9,7 +9,7 @@ import { Arrow, THIN_CROWD } from './Panels';
 import { CountryCard } from './cards';
 import * as sfx from './sfx';
 import { REPLAY_ON, TARGET, buildTracks, playReplay, replayNote, type ReplayHandle } from './replay';
-import { C, comparable, composite, fitRect, fitView, overlap, pathData, setupCanvas, type View } from './render';
+import { C, comparable, composite, fitRect, fitView, neighbours as drawNeighbours, overlap, pathData, setupCanvas, tracePath, type View } from './render';
 import type { RevealData } from './Sheet';
 
 const pct = (n: number) => `${Math.round(n)}%`;
@@ -75,16 +75,37 @@ const CrowdPrint = ({ init, width }: { init: InitResponse; width: number }) => {
     const h = Math.round(Math.max(220, Math.min(width * 1.05, 460, room, Math.max(width * 0.6, width / Math.max(0.4, aspect)))));
     const tracks = buildTracks(cmp.drawings, timings);
     const sped = Math.max(0, ...tracks.map((t) => t.end)) > TARGET;
-    return { ...cmp, h, timings, tracks, sped };
-  }, [data, init.mode, width]);
+    // fill mode: the real neighbours, so even one layer sits on a recognisable coast
+    const nb = init.mode === 'fill' ? init.neighbours.map((x) => unpack(x.p)) : [];
+    return { ...cmp, h, timings, tracks, sped, nb };
+  }, [data, init.mode, init.neighbours, width]);
+
+  /** Sea, then the neighbouring land and the real coast, faint, underneath the crowd's layers. */
+  const paintRef = (ctx: CanvasRenderingContext2D, v: View) => {
+    if (!prepared) return;
+    ctx.fillStyle = C.water;
+    ctx.fillRect(0, 0, width, prepared.h);
+    ctx.save();
+    ctx.globalAlpha = 0.7;
+    if (prepared.nb.length) drawNeighbours(ctx, prepared.nb, v);
+    ctx.globalAlpha = 0.45;
+    tracePath(ctx, prepared.answer, v);
+    ctx.fillStyle = C.paper;
+    ctx.fill('evenodd');
+    ctx.globalAlpha = 0.55;
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = C.ink;
+    ctx.stroke();
+    ctx.restore();
+  };
 
   useEffect(() => {
     const cv = ref.current;
     if (!cv || !prepared || playing) return;
     const ctx = setupCanvas(cv, width, prepared.h);
-    ctx.fillStyle = C.water;
-    ctx.fillRect(0, 0, width, prepared.h);
     const v = fitRect(bounds(prepared.answer), width, prepared.h, 0.1);
+    paintRef(ctx, v);
     composite(ctx, prepared.drawings, v, width, { h: prepared.h, acetate: true });
   }, [prepared, width, playing]);
 
@@ -94,10 +115,7 @@ const CrowdPrint = ({ init, width }: { init: InitResponse; width: number }) => {
     handle.current?.stop();
     const ctx = setupCanvas(cv, width, prepared.h);
     const v = fitRect(bounds(prepared.answer), width, prepared.h, 0.1);
-    const base = () => {
-      ctx.fillStyle = C.water;
-      ctx.fillRect(0, 0, width, prepared.h);
-    };
+    const base = () => paintRef(ctx, v);
     setPlaying(true);
     handle.current = playReplay(ctx, prepared.tracks, v, base, () => {
       handle.current = null;
@@ -143,8 +161,8 @@ const CrowdPrint = ({ init, width }: { init: InitResponse; width: number }) => {
       <p className="count-line">
         {n === 0
           ? 'Nobody has drawn it yet.'
-          : n === 1
-            ? '1 drawing so far. Every new one adds a layer.'
+          : n < 3
+            ? `${n === 1 ? 'Your drawing is the first layer' : 'Only 2 drawings so far'} — the map sharpens as Reddit draws. Dashed line: the real coast.`
             : n < THIN_CROWD
               ? `${n} drawings so far. Every new one adds a layer.`
               : `${n} drawings${data.sampled < n ? ` (${data.sampled} shown)` : ''}. Darker ink means more people drew here.`}
@@ -210,6 +228,9 @@ export const ResultView = (p: ResultProps) => {
   // The map gives way to the frame height so the next step never falls below the fold (Reddit's expanded view can be ~700px tall).
   const big = Math.max(190, Math.min(p.width, 340, (typeof window === 'undefined' ? 900 : window.innerHeight) - 480));
   const next = puzzleFor(addDays(init.day, 1));
+  // On an archive plate, "tomorrow" is already out: point at today's live post instead.
+  const live = init.isToday ? null : puzzleFor(todayKey());
+  const openLive = () => (init.todayPost ? navigateTo(`https://www.reddit.com/comments/${init.todayPost.replace(/^t3_/, '')}/`) : navigateTo(`https://www.reddit.com/r/${context?.subredditName ?? 'DoodleAtlas'}/`));
 
   const skip = step < STEPS && (
     <div className="story-top">
@@ -337,10 +358,17 @@ export const ResultView = (p: ResultProps) => {
             <CountryCard e={plate} w={Math.min(220, Math.round(p.width * 0.58))} lift />
           </div>
         </div>
-        <div className="tomorrow-card">
-          <p className="eyebrow">Tomorrow · No. {next.number}</p>
-          <p className="clue">{tomorrowClue(next.shape)}</p>
-        </div>
+        {live ? (
+          <button className="tomorrow-card live-link" onClick={openLive}>
+            <p className="eyebrow">Today’s plate is live: No. {live.number} →</p>
+            <p className="clue">Draw {live.shape.name} from memory. It counts for your streak.</p>
+          </button>
+        ) : (
+          <div className="tomorrow-card">
+            <p className="eyebrow">Tomorrow · No. {next.number}</p>
+            <p className="clue">{tomorrowClue(next.shape)}</p>
+          </div>
+        )}
         <div className="story-next">
           <button className="btn outline" onClick={p.onPractice}>
             Practice
@@ -432,9 +460,15 @@ export const ResultView = (p: ResultProps) => {
         )}
       </nav>
       {me && me.played > me.streak && <p className="small muted">Streaks count days drawn on the day; archive days still earn a card.</p>}
-      <p className="small muted">
-        Tomorrow · No. {next.number}: {tomorrowClue(next.shape)}
-      </p>
+      {live ? (
+        <button className="link small" onClick={openLive}>
+          Today’s plate is live: No. {live.number} {live.shape.name} →
+        </button>
+      ) : (
+        <p className="small muted">
+          Tomorrow · No. {next.number}: {tomorrowClue(next.shape)}
+        </p>
+      )}
     </section>
   );
 };

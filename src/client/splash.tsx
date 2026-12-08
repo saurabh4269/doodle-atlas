@@ -7,7 +7,12 @@ import type { CardResponse } from '../shared/api';
 import { accentVars, artFrameFor, isDayKey, MODE_LABEL, puzzleFor, stampDay, todayKey } from '../shared/day';
 import art from './assets/cut-paper.webp';
 import { api, readChallenge } from './lib';
+import { cardArt } from './cards';
 import { Arrow, MiniComposite } from './Panels';
+
+// Where to look inside each card's painting (background-position): a landmark-rich patch inside the land.
+const FOCUS: Record<string, string> = { france: '52% 50%', italy: '42% 30%', texas: '48% 44%' };
+const focusFor = (id: string) => FOCUS[id] ?? '50% 45%';
 
 const postDay = (): string => {
   const data = context?.postData as { day?: unknown } | undefined;
@@ -42,26 +47,31 @@ const Splash = () => {
   const played = card?.myScore != null;
   const archive = p.day !== todayKey();
   const frame = artFrameFor(p.day);
+  const cover = cardArt(p.id);
 
   return (
     <main className="card" style={accentVars(p.day) as CSSProperties}>
       <header className="masthead">
         <span className="brand">Doodle Atlas</span>
         <span className="date">
-          <span className="plate-tag">Plate No. {p.number}</span>
-          {stampDay(p.day)}
-          {archive && ' · archive'}
+          <span className="plate-tag">
+            <span className="pt-word">Plate </span>No. {p.number}
+          </span>
+          <span className="stamp">
+            {stampDay(p.day)}
+            {archive && <small className="arch">archive</small>}
+          </span>
         </span>
       </header>
 
       <div className="card-main">
         <div className="card-art">
-          <img
-            src={art}
-            alt=""
-            draggable={false}
-            style={{ objectPosition: `50% ${frame.y}`, transform: frame.mirror ? 'scaleX(-1)' : undefined }}
-          />
+          {cover ? (
+            // the day's country card, zoomed into its painted interior: landmarks and texture, never the outline
+            <div className="cover-crop" role="img" aria-label={`${p.shape.name} card art`} style={{ backgroundImage: `url(${cover})`, backgroundPosition: focusFor(p.id) }} />
+          ) : (
+            <img src={art} alt="" draggable={false} style={{ objectPosition: `50% ${frame.y}`, transform: frame.mirror ? 'scaleX(-1)' : undefined }} />
+          )}
         </div>
         <div className="card-copy">
           <h1 className="display">
@@ -92,7 +102,9 @@ const Splash = () => {
           <MiniComposite px={46} mode={y.mode} answer={y.answer} drawings={y.drawings} />
           <div>
             <span className="eyebrow-sm">Yesterday’s crowd drawing</span>
-            <span className="y-name">Reddit’s {y.name}</span>
+            <span className="y-name">
+              Reddit’s {y.name} <small className="y-count">· {y.players === 1 ? '1 drawing' : `${y.players} drawings`}</small>
+            </span>
           </div>
         </div>
       )}
@@ -103,7 +115,7 @@ const Splash = () => {
       </button>
       {played && card && card.players > 0 && (
         <button className="btn outline wide cta-watch" onClick={watch}>
-          ▶ Watch Reddit draw {card.players === 1 ? '(1 drawing so far)' : `(${card.players} drawings)`}
+          ▶ Watch Reddit draw ({card.players})
         </button>
       )}
     </main>

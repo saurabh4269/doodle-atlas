@@ -421,7 +421,8 @@ const App = () => {
       {overlay === 'confirm' && (
         <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
           <div className="modal">
-            <h3 className="display-sm" id="confirm-title">Count this drawing for today?</h3>
+            <h3 className="display-sm" id="confirm-title">{init.isToday ? 'Count this drawing for today?' : `Count this drawing for Plate No. ${init.number}?`}</h3>
+            {!init.isToday && <p className="small"><b>Archive plate:</b> it earns a card, not a streak day.</p>}
             <p className="small">Your first drawing is the one on Reddit’s map. You can practise as much as you like afterwards.</p>
             <div className="btn-row">
               <button className="btn outline" onClick={() => setOverlay(null)}>

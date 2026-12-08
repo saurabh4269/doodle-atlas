@@ -64,7 +64,7 @@ const percentile = (d: string, s: number) => {
 };
 const header = (d: string) => {
   const p = puzzleFor(d);
-  return { day: d, number: p.number, id: p.id, name: p.shape.name, kindLabel: kindLabel(p.shape), mode: p.mode, isToday: d === day };
+  return { day: d, number: p.number, id: p.id, name: p.shape.name, kindLabel: kindLabel(p.shape), mode: p.mode, isToday: d === (process.argv.includes('--archive') ? addDays(day, 1) : day) };
 };
 const card = (d: string, owner: string, r: Row) => ({ owner, username: r.u, score: r.s / 10, drawing: r.d, lol: r.lol, aim: r.aim, voted: [], mine: owner === 'me' });
 const me = { streak: 3, best: 5, played: 4, avg: 61.2 };
@@ -107,7 +107,7 @@ http
       return json(res, {
         type: 'init', ...header(day), username: loggedOut ? null : ME, isMod: true,
         neighbours: p.mode === 'fill' ? (shapes[p.id].nb ?? []).map((n: any) => ({ n: n.n, p: pack(n.p) })) : [],
-        ...stats(day), mine: mine ? reveal(day, mine, true) : null, me: loggedOut ? null : me, commented: false,
+        ...stats(day), mine: mine ? reveal(day, mine, true) : null, me: loggedOut ? null : me, commented: false, todayPost: null,
         yesterday: { ...header(y), ...stats(y), answer: pack(shapes[puzzleFor(y).id].parts), drawings: [...store.get(y)!.values()].map((r) => r.d), top: g.top[0] ?? null, shame: g.shame[0] ?? null },
       });
     }

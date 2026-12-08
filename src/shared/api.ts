@@ -48,6 +48,8 @@ export type InitResponse = DayHeader & {
   me: MeStats | null;
   commented: boolean;
   yesterday: YesterdayInfo | null;
+  /** On an archive post: today's live post (its id), so the page can point there instead of "tomorrow". */
+  todayPost: string | null;
 };
 
 export type CardResponse = DayHeader & {
