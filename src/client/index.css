@@ -310,6 +310,34 @@ em {
   animation: fade-in 200ms ease-out both;
 }
 
+/* ---------- scale bar ---------- */
+.scalebar {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  background: rgba(242, 231, 207, 0.8);
+  padding: 3px 6px;
+  animation: fade-in 600ms ease-out both;
+  pointer-events: none;
+}
+.scalebar-bar {
+  display: flex;
+  height: 6px;
+  border: 1px solid var(--ink);
+}
+.scalebar-bar i {
+  flex: 1;
+}
+.scalebar-bar i:first-child {
+  background: var(--ink);
+}
+
 /* ---------- stamp ---------- */
 .stamp {
   position: absolute;

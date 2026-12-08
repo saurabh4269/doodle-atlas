@@ -212,6 +212,8 @@ for (const [id, meta] of Object.entries(Object.fromEntries(SCHEDULE.map((d) => [
     cx: +(Cx / A).toFixed(2),
     cy: +(Cy / A).toFixed(2),
     area: +A.toFixed(3),
+    // kilometres across the whole 1000-unit sheet at the frame's centre latitude (for the scale bar)
+    km: Math.round(side * 111.32 * Math.cos((2 * Math.atan(Math.exp((-cy * Math.PI) / 180)) - Math.PI / 2))),
   };
 }
 
@@ -224,7 +226,7 @@ fs.writeFileSync(
     `// Contains names and world placement only: never an outline (the answer stays on the server).\n` +
         `export type ShapeKind = 'country' | 'state';\n` +
     `export type Mode = 'fill' | 'blank' | 'boss';\n` +
-    `export type ShapeInfo = { name: string; kind: ShapeKind; region: string; cx: number; cy: number; area: number };\n` +
+    `export type ShapeInfo = { name: string; kind: ShapeKind; region: string; cx: number; cy: number; area: number; km: number };\n` +
     `export const SHAPES: Record<string, ShapeInfo> = ${JSON.stringify(catalog)};\n` +
     `export const SCHEDULE: [string, Mode][] = ${JSON.stringify(sched)};\n`
 );

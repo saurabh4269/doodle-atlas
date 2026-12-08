@@ -4,7 +4,7 @@ import { showLoginPrompt } from '@devvit/web/client';
 import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { InitResponse, Reveal, SubmitResponse } from '../shared/api';
-import { MODE_LABEL, prettyDay } from '../shared/day';
+import { MODE_LABEL, prettyDay, puzzleFor } from '../shared/day';
 import { simplifyRing, unpack, type Shape } from '../shared/geo';
 import { api, storage } from './lib';
 import { Sheet, type RevealData } from './Sheet';
@@ -261,6 +261,9 @@ const App = () => {
             <span><i className="sw sw-miss" />missed</span>
           </div>
         )}
+        {phase === 'reveal' && init.mode === 'fill' && (stage === 'stamp' || stage === null) && (
+          <ScaleBar px={px} km={puzzleFor(init.day).shape.km} />
+        )}
         {firstTime && <p className="hint first">Draw the outline in one go. Lift to close it.</p>}
         {phase === 'sending' && <div className="sending">Inking…</div>}
       </div>
@@ -355,6 +358,22 @@ const App = () => {
         />
       )}
     </main>
+  );
+};
+
+/** A real scale bar: kilometres come from the shape's framing at build time. */
+const ScaleBar = ({ px, km }: { px: number; km: number }) => {
+  const target = km / 5;
+  const nice = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].reduce((b, n) => (Math.abs(n - target) < Math.abs(b - target) ? n : b));
+  const w = (nice / km) * px;
+  return (
+    <div className="scalebar" aria-label={`Scale: ${nice} kilometres`}>
+      <div className="scalebar-bar" style={{ width: w }}>
+        <i />
+        <i />
+      </div>
+      <span>{nice} km</span>
+    </div>
   );
 };
 
