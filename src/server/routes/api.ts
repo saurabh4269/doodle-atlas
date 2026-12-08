@@ -20,7 +20,7 @@ import type {
   YesterdayInfo,
 } from '../../shared/api';
 import { addDays, isDayKey, kindLabel, MODE_LABEL, plateNumber, puzzleFor, todayKey } from '../../shared/day';
-import { pack, sanitise, scoreDrawing, unpack, verdict } from '../../shared/geo';
+import { pack, packWithTiming, sanitise, sanitiseTiming, scoreDrawing, unpack, verdict } from '../../shared/geo';
 import { answerFor, neighboursFor } from '../core/shapes';
 import {
   atlasFor,
@@ -230,7 +230,8 @@ api.post('/submit', async (c) => {
   // Scored on the server from bundled geometry; the client only ever sends its line.
   const r = scoreDrawing(drawing, answer, p.mode === 'fill');
   const score10 = Math.round(r.iou * 1000);
-  const packed = pack(drawing);
+  // Stroke timing is optional and only feeds the replay; it never affects the score.
+  const packed = packWithTiming(drawing, sanitiseTiming(body.timing, drawing.length));
   const { userId } = context;
 
   let counted = false;

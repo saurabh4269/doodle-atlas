@@ -121,7 +121,12 @@ const App = () => {
     return { drawing, answer: answerOnDrawing(init.mode, unpack(result.answer), drawing) };
   }, [result, init]);
 
-  const changeStrokes = (next: number[][]) => {
+  // Replay timing, aligned with `strokes`: [down, up] in performance.now() ms. Not persisted, so a
+  // reloaded drawing simply has no timing (it then replays at a uniform pace).
+  const times = useRef<([number, number] | null)[]>([]);
+  const changeStrokes = (next: number[][], time?: [number, number]) => {
+    times.current = next.length > strokes.length && time ? [...times.current.slice(0, strokes.length), time] : times.current.slice(0, next.length);
+    while (times.current.length < next.length) times.current.unshift(null);
     setStrokes(next);
     if (init) storage.set(`mm:strokes:${init.day}`, JSON.stringify(next));
   };
@@ -144,7 +149,13 @@ const App = () => {
       for (let i = 0; i < r.length; i += 2) pts.push([r[i]!, r[i + 1]!]);
       return simplifyRing(pts);
     });
-    const send = () => api<SubmitResponse>('/api/submit', { day: init.day, drawing });
+    const t = times.current;
+    const first = t[0]?.[0];
+    const timing =
+      first !== undefined && t.length === drawing.length && t.every(Boolean)
+        ? t.map((x) => [Math.round(x![0] - first), Math.round(x![1] - x![0])] as [number, number])
+        : undefined;
+    const send = () => api<SubmitResponse>('/api/submit', { day: init.day, drawing, ...(timing ? { timing } : {}) });
     send()
       .catch(() => send())
       .then((res) => {

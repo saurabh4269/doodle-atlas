@@ -11,7 +11,8 @@ type Props = {
   nb: Shape[];
   nbNames?: string[];
   strokes: number[][];
-  onStrokes: (next: number[][]) => void;
+  /** `time` = [down, up] in performance.now() ms for the stroke just added (replay timing). */
+  onStrokes: (next: number[][], time?: [number, number]) => void;
   locked: boolean;
   ghost: boolean;
   onFirstTouch: () => void;
@@ -31,6 +32,7 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
   const live = useRef<number[] | null>(null);
   const smooth = useRef<[number, number] | null>(null);
   const lastPx = useRef<[number, number, number] | null>(null);
+  const downAt = useRef(0);
   const [lifting, setLifting] = useState(false);
   const instantRef = useRef(instant);
   const stageRef = useRef(onRevealStage);
@@ -130,6 +132,7 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
     smooth.current = p;
     live.current = [Math.round(p[0]), Math.round(p[1])];
     lastPx.current = [e.clientX, e.clientY, clock()];
+    downAt.current = performance.now();
     sound.scratchStart();
     paint();
   };
@@ -166,7 +169,7 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
     if (!pts) return;
     if (pts.length >= 8 && ringArea(pts) >= MIN_AREA) {
       buzz(8);
-      onStrokes([...strokes, pts]);
+      onStrokes([...strokes, pts], [downAt.current, performance.now()]);
     } else {
       if (pts.length >= 8) onTooSmall();
       paint();

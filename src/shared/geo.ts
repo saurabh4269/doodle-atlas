@@ -10,8 +10,44 @@ export const MAX_POINTS_PER_RING = 96;
 
 export const pack = (shape: Shape): string => shape.map((r) => r.join(',')).join(';');
 
+/**
+ * Stroke timing for the "Watch Reddit draw" replay: per stroke, [start ms after the first touch,
+ * duration ms]. Appended to a packed drawing as "|t0,dur;t0,dur" (unpack ignores it). Drawings
+ * without timing replay at a uniform pace.
+ */
+export type Timing = [number, number][];
+export const MAX_T0 = 10 * 60_000;
+export const MAX_DUR = 2 * 60_000;
+
+export const sanitiseTiming = (input: unknown, rings: number): Timing | null => {
+  if (!Array.isArray(input) || input.length !== rings) return null;
+  const out: Timing = [];
+  let prev = 0;
+  for (const t of input) {
+    if (!Array.isArray(t) || t.length !== 2) return null;
+    const [a, b] = t as unknown[];
+    if (typeof a !== 'number' || typeof b !== 'number' || !Number.isFinite(a) || !Number.isFinite(b)) return null;
+    const t0 = Math.round(Math.max(prev, Math.min(MAX_T0, a)));
+    const dur = Math.round(Math.max(1, Math.min(MAX_DUR, b)));
+    out.push([t0, dur]);
+    prev = t0;
+  }
+  return out;
+};
+
+export const packWithTiming = (shape: Shape, timing: Timing | null): string =>
+  timing ? `${pack(shape)}|${timing.map((t) => t.join(',')).join(';')}` : pack(shape);
+
+export const unpackTiming = (s: string): Timing | null => {
+  const tail = s.split('|')[1];
+  if (!tail) return null;
+  const t = tail.split(';').map((p) => p.split(',').map(Number) as [number, number]);
+  return t.every((x) => x.length === 2 && x.every(Number.isFinite)) ? t : null;
+};
+
 export const unpack = (s: string): Shape =>
   s
+    .split('|')[0]!
     .split(';')
     .filter(Boolean)
     .map((r) => r.split(',').map(Number));
