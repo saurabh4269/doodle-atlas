@@ -119,7 +119,7 @@ npm run deploy                   # type-check, lint, upload
 
 ## Built during the submission period
 
-The first commit is 2026-12-08 08:28 IST (`05c3ac9`, scaffolded from the Devvit React template), inside the hackathon window (2026-11-11 to 2026-12-08). Everything else (the geometry pipeline, scoring, the daily engine, the reveal, the crowd composite, the replay, the cards, the sound) was written after that; the commit history shows each step. Code shared with the team's other entries (the sound engine in `src/client/senses.ts` and `sfx.ts`) was also written during the hackathon.
+The first commit is 2026-12-08 08:28 IST (`7da64d0`, scaffolded from the Devvit React template), inside the hackathon window (2026-11-11 to 2026-12-08). Everything else (the geometry pipeline, scoring, the daily engine, the reveal, the crowd composite, the replay, the cards, the sound) was written after that; the commit history shows each step. Code shared with the team's other entries (the sound engine in `src/client/senses.ts` and `sfx.ts`) was also written during the hackathon.
 
 ## AI assistance disclosure
 

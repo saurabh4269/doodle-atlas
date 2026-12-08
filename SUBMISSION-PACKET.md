@@ -130,25 +130,25 @@ devvit, reddit, react, typescript, hono, redis, vite, natural-earth, world-atlas
 
 ## Built during the submission period
 
-The submission period ran from 11 Nov 2026 12:00 PST to 8 Dec 2026 18:00 PST. The repository's first commit is `05c3ac9` on 08 Dec 08:28 IST (8 Dec 2026), scaffolded from Reddit's Devvit React template. All of the game was written after that, in 45 commits up to `e6d476c` on 09 Dec 00:50 IST, and shipped as versions 0.0.1 to 0.0.21. The full history is in the repo. The milestones (IST):
+The submission period ran from 11 Nov 2026 12:00 PST to 8 Dec 2026 18:00 PST. The repository's first commit is `7da64d0` on 08 Dec 08:28 IST (8 Dec 2026), scaffolded from Reddit's Devvit React template. All of the game was written after that, in 45 commits up to `d5698a1` on 09 Dec 00:50 IST, and shipped as versions 0.0.1 to 0.0.21. The full history is in the repo. The milestones (IST):
 
 | When | Commit | What |
 |---|---|---|
-| 08 Dec 08:28 | `05c3ac9` | Scaffold mental-map from the React Devvit template (via upvote-grid) |
-| 08 Dec 08:35 | `38a3066` | Geometry pipeline: 63 Natural Earth shapes, framing, neighbours, schedule |
-| 08 Dec 08:51 | `2d2bfa8` | Full loop: draw, server-scored reveal, crowd composite, gallery, atlas, comments, feed card, mock harness |
-| 08 Dec 09:00 | `817ff8a` | Registered doodle-atlas |
-| 08 Dec 20:13 | `76fb6c0` | Save logged-out drawings across login (server-held claim), Challenge a friend share + deeplink banner |
-| 08 Dec 20:48 | `5f91fb2` | Cut-Paper Coast v2 redesign: one-screen result, cut-paper lift, daily plates |
-| 08 Dec 21:32 | `2bface7` | Capture per-stroke timing for the 'Watch Reddit draw' replay |
-| 08 Dec 21:53 | `67becb3` | Country card of the day: gouache card art, real score/plate strip, fanned atlas hand, mascot |
-| 08 Dec 22:01 | `f89e65b` | Senses pass: shared sound engine, per-point stroke timing, Watch Reddit draw |
-| 08 Dec 22:14 | `bd83795` | Daily-post safety net, Watch Reddit draw entry points, engine parity |
-| 08 Dec 22:37 | `fd20037` | Judge round 2: card-art feed cover, coast under crowd map, archive links and copy, compact feed header/yesterday row |
-| 08 Dec 23:01 | `6049aa1` | Final Devpost story: cut-paper section headers, real v0.0.17 screen strips, GIF; 390 contact sheet; community banner and… |
-| 08 Dec 23:20 | `e96a8d9` | Judge round 3: official card and score always lead the hub (practice is a secondary row), practice personal-best note, s… |
-| 09 Dec 00:03 | `d73329f` | Judge round 3 notes: Watch pill sits below the map, plain map legend, short thin-crowd ask, gallery label matches the pa… |
-| 09 Dec 00:36 | `3a0f9ea` | Judge round 4: verdict names the biggest mistake (islands only when they are), practice gain stamp, empty frames on a th… |
+| 08 Dec 08:28 | `7da64d0` | Scaffold mental-map from the React Devvit template (via upvote-grid) |
+| 08 Dec 08:35 | `3b9011e` | Geometry pipeline: 63 Natural Earth shapes, framing, neighbours, schedule |
+| 08 Dec 08:51 | `bcd234d` | Full loop: draw, server-scored reveal, crowd composite, gallery, atlas, comments, feed card, mock harness |
+| 08 Dec 09:00 | `696a9c1` | Registered doodle-atlas |
+| 08 Dec 20:13 | `5eececd` | Save logged-out drawings across login (server-held claim), Challenge a friend share + deeplink banner |
+| 08 Dec 20:48 | `7f80279` | Cut-Paper Coast v2 redesign: one-screen result, cut-paper lift, daily plates |
+| 08 Dec 21:32 | `d51c110` | Capture per-stroke timing for the 'Watch Reddit draw' replay |
+| 08 Dec 21:53 | `cd11712` | Country card of the day: gouache card art, real score/plate strip, fanned atlas hand, mascot |
+| 08 Dec 22:01 | `902430c` | Senses pass: shared sound engine, per-point stroke timing, Watch Reddit draw |
+| 08 Dec 22:14 | `c5edf69` | Daily-post safety net, Watch Reddit draw entry points, engine parity |
+| 08 Dec 22:37 | `3888371` | Judge round 2: card-art feed cover, coast under crowd map, archive links and copy, compact feed header/yesterday row |
+| 08 Dec 23:01 | `407aead` | Final Devpost story: cut-paper section headers, real v0.0.17 screen strips, GIF; 390 contact sheet; community banner and… |
+| 08 Dec 23:20 | `7b03e04` | Judge round 3: official card and score always lead the hub (practice is a secondary row), practice personal-best note, s… |
+| 09 Dec 00:03 | `ee11652` | Judge round 3 notes: Watch pill sits below the map, plain map legend, short thin-crowd ask, gallery label matches the pa… |
+| 09 Dec 00:36 | `b1624ea` | Judge round 4: verdict names the biggest mistake (islands only when they are), practice gain stamp, empty frames on a th… |
 
 The sound engine (`src/client/senses.ts`, `sfx.ts`) is shared with the team's other hackathon entries and was also written during the submission period.
 

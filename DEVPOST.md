@@ -93,7 +93,7 @@ Devvit Web, React, TypeScript, Hono, Redis, Vite, Natural Earth, world-atlas, us
 
 ## Built during the submission period
 
-The repository starts at 2026-12-08 08:28 IST (`05c3ac9`, the Devvit React template), and every feature was built after that, inside the hackathon window. The commit history shows each step.
+The repository starts at 2026-12-08 08:28 IST (`7da64d0`, the Devvit React template), and every feature was built after that, inside the hackathon window. The commit history shows each step.
 
 ## AI assistance
 
