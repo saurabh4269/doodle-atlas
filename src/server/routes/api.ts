@@ -245,6 +245,7 @@ api.post('/submit', async (c) => {
     await redis.set(claimKey(claim), JSON.stringify({ day, s: score10, d: packed, t: now() }));
     await redis.expire(claimKey(claim), CLAIM_TTL);
   }
+  console.log(`submit day=${day} score=${score10 / 10} loggedIn=${!!userId} counted=${counted}`);
   const [stats, percentile, me] = await Promise.all([
     dayStats(day),
     userId && counted ? percentileOf(day, userId) : Promise.resolve(null),
@@ -287,6 +288,7 @@ api.post('/claim', async (c) => {
     }
     await redis.del(claimKey(body.claim));
   }
+  console.log(`claim day=${day} found=${!!raw} claimed=${claimed}`);
   return c.json<ClaimResponse>({ type: 'claim', claimed, mine: await revealFor(day, userId) });
 });
 
