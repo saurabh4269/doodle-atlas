@@ -157,7 +157,15 @@ export const CrowdPanel = ({ init, px, official, autoplay = false, onClose, onGa
     const v: View = frameFor(init.mode, prepared.answer, size);
     paintBase(ctx);
     composite(ctx, prepared.drawings, v, size, { acetate: true });
-    inkOn(ctx, prepared.answer, v, 1, 1.6);
+    // real coast dotted, so it never reads as the crowd's solid "half agree" line
+    ctx.save();
+    tracePath(ctx, prepared.answer, v);
+    ctx.setLineDash([2, 4]);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = C.ink;
+    ctx.stroke();
+    ctx.restore();
     if (prepared.mine) prepared.mine.forEach((r, i) => pencil(ctx, r, v, { close: true, width: 2.2, dash: [7, 5], seed: i + 1 }));
   }, [prepared, size, init.mode, playing]);
 
@@ -207,7 +215,8 @@ export const CrowdPanel = ({ init, px, official, autoplay = false, onClose, onGa
           {REPLAY_ON && (playing || played) && prepared && <p className="small muted replay-note">{replayNote(prepared.drawings.length, prepared.timings.filter(Boolean).length, prepared.sped)}</p>}
           <p className="map-legend" aria-label="Map key">
             <span><i className="sw sw-wash" />Crowd</span>
-            <span><i className="sw sw-ink" />Real coast</span>
+            {data.players >= 2 && <span><i className="sw sw-edge" />Half agree</span>}
+            <span><i className="sw sw-coast" />Real coast</span>
             {prepared?.mine && <span><i className="sw sw-pencil" />{official !== null ? `Yours · ${pct(official)}` : 'Yours'}</span>}
           </p>
           <p className="small muted">

@@ -754,6 +754,13 @@ p {
   height: 3px;
   background: var(--petrol);
 }
+.sw-edge {
+  background: #1b3e43;
+}
+.sw-coast {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--petrol) 0 2px, transparent 2px 5px);
+}
 .sw-pencil {
   background: repeating-linear-gradient(90deg, var(--pencil) 0 5px, transparent 5px 8px);
 }
