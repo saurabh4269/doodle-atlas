@@ -126,19 +126,32 @@ const yesterdayFor = async (day: string, viewer: string | null): Promise<Yesterd
   };
 };
 
+/** Runs one part of a response; a failure degrades that part instead of the whole screen. */
+const safe = async <T>(label: string, fallback: T, f: () => Promise<T>, errors: string[]): Promise<T> => {
+  try {
+    return await f();
+  } catch (error) {
+    console.error(`${label} failed`, error);
+    errors.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+    return fallback;
+  }
+};
+
 api.get('/init', async (c) => {
+  const errors: string[] = [];
   try {
     const day = postDay();
     const p = puzzleFor(day);
     const { userId } = context;
-    const username = userId ? ((await reddit.getCurrentUsername()) ?? null) : null;
+    const username = userId ? await safe('username', null, async () => (await reddit.getCurrentUsername()) ?? null, errors) : null;
     const [stats, mine, me, isMod, yesterday] = await Promise.all([
-      dayStats(day),
-      userId ? revealFor(day, userId) : Promise.resolve(null),
-      userId ? getMe(userId) : Promise.resolve(null),
-      isModerator(username),
-      yesterdayFor(day, userId ?? null),
+      safe('stats', { players: 0, avg: null }, () => dayStats(day), errors),
+      userId ? safe('mine', null, () => revealFor(day, userId), errors) : Promise.resolve(null),
+      userId ? safe('me', null, () => getMe(userId), errors) : Promise.resolve(null),
+      safe('isMod', false, () => isModerator(username), errors),
+      safe('yesterday', null, () => yesterdayFor(day, userId ?? null), errors),
     ]);
+    if (errors.length) console.error('init partial failures', errors);
     const stored = userId && mine ? await readDrawing(day, userId) : null;
     return c.json<InitResponse>({
       type: 'init',
@@ -155,8 +168,8 @@ api.get('/init', async (c) => {
       yesterday,
     });
   } catch (error) {
-    console.error('init failed', error);
-    return c.json(fail('Could not unfold the map. Please try again.'), 500);
+    console.error('init failed', error, errors);
+    return c.json(fail(`Could not unfold the map (${error instanceof Error ? error.message : String(error)}).`), 500);
   }
 });
 

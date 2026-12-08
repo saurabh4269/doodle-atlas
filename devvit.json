@@ -60,5 +60,8 @@
   },
   "forms": {
     "postDayForm": "/internal/forms/post-day"
+  },
+  "dev": {
+    "subreddit": "doodle_atlas_dev"
   }
 }

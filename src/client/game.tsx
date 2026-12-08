@@ -1,7 +1,7 @@
 import './index.css';
 
 import { showLoginPrompt } from '@devvit/web/client';
-import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { InitResponse, Reveal, SubmitResponse } from '../shared/api';
 import { MODE_LABEL, prettyDay, puzzleFor } from '../shared/day';
@@ -41,6 +41,7 @@ const App = () => {
   const [result, setResult] = useState<Reveal | null>(null);
   const [stage, setStage] = useState<'ink' | 'tint' | 'stamp' | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const savedScroll = useRef(0);
   const [toast, setToast] = useState<string | null>(null);
   const [ghost, setGhost] = useState(() => storage.get('mm:drew') !== '1');
   const [soundOn, setSoundOn] = useState(sound.on);
@@ -138,8 +139,11 @@ const App = () => {
   }, []);
 
   const open = (o: Overlay) => {
+    // Remember where the player was on the result card so closing a panel lands back there.
+    if (overlay === null) savedScroll.current = window.scrollY;
     setOverlay(o);
-    window.scrollTo({ top: 0 });
+    if (o === null) requestAnimationFrame(() => window.scrollTo({ top: savedScroll.current }));
+    else window.scrollTo({ top: 0 });
   };
 
   const practiceAgain = () => {
