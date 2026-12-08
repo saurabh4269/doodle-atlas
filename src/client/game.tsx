@@ -107,7 +107,11 @@ const App = () => {
   const nb: Shape[] = useMemo(() => (init?.neighbours ?? []).map((n) => unpack(n.p)), [init]);
   const nbNames = useMemo(() => (init?.neighbours ?? []).map((n) => n.n), [init]);
   // Opened from a friend's "Challenge a friend" link?
-  const challenge = useMemo(() => (init ? readChallenge(init.day) : null), [init]);
+  const challenge = useMemo(() => {
+    const c = init ? readChallenge(init.day) : null;
+    // Your own challenge link is not a challenge.
+    return c && c.from && c.from.toLowerCase() === init?.username?.toLowerCase() ? null : c;
+  }, [init]);
 
   const reveal: RevealData | null = useMemo(() => {
     if (!result || !init) return null;
@@ -464,15 +468,19 @@ const ResultCard = ({ init, result, practice, officialScore, commented, onCrowd,
           {result.avg !== null ? ` · Reddit's average ${pct(result.avg)}` : ''}.
         </p>
       )}
-      {challenge && !practice && (
-        <p className="result-line challenge-result">
-          {(officialScore ?? result.score) > challenge.score
-            ? `You beat ${challenge.from ? `u/${challenge.from}` : 'your friend'}'s ${pct(challenge.score)}. Send it back.`
-            : (officialScore ?? result.score) === challenge.score
-              ? `Dead heat with ${challenge.from ? `u/${challenge.from}` : 'your friend'} at ${pct(challenge.score)}.`
-              : `${challenge.from ? `u/${challenge.from}` : 'Your friend'} still leads with ${pct(challenge.score)}.`}
-        </p>
-      )}
+      {challenge && !practice && (() => {
+        const mine = Math.round(officialScore ?? result.score); // compare what the player sees
+        const who = challenge.from ? `u/${challenge.from}` : 'your friend';
+        return (
+          <p className="result-line challenge-result">
+            {mine > challenge.score
+              ? `You beat ${who}'s ${pct(challenge.score)}. Send it back.`
+              : mine === challenge.score
+                ? `Dead heat with ${who} at ${pct(challenge.score)}.`
+                : `${challenge.from ? `u/${challenge.from}` : 'Your friend'} still leads with ${pct(challenge.score)}.`}
+          </p>
+        );
+      })()}
       {me && (
         <div className="stats-row">
           <div><b>{me.streak}</b><span>day streak</span></div>

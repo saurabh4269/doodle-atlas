@@ -5,7 +5,7 @@ import { StrictMode, useEffect, useState, type MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { CardResponse } from '../shared/api';
 import { isDayKey, kindLabel, MODE_LABEL, prettyDay, puzzleFor, todayKey } from '../shared/day';
-import { api } from './lib';
+import { api, readChallenge } from './lib';
 import { MiniComposite } from './Panels';
 import { Compass } from './Sheet';
 
@@ -17,6 +17,11 @@ const postDay = (): string => {
 const Splash = () => {
   const p = puzzleFor(postDay());
   const [card, setCard] = useState<CardResponse | null>(null);
+  // Arrived from a friend's challenge link (and it isn't your own)?
+  const [challenge] = useState(() => {
+    const c = readChallenge(p.day);
+    return c && c.from && c.from.toLowerCase() === context?.username?.toLowerCase() ? null : c;
+  });
 
   useEffect(() => {
     api<CardResponse>('/api/card').then(setCard).catch(() => setCard(null));
@@ -46,6 +51,11 @@ const Splash = () => {
           <p className="small muted">
             {kindLabel(p.shape)} · <span className={`chip chip-${p.mode}`}>{MODE_LABEL[p.mode].title}</span>
           </p>
+          {challenge && card?.myScore == null && (
+            <p className="small challenge">
+              <b>{challenge.from ? `u/${challenge.from}` : 'A friend'}</b> matched <b>{challenge.score}%</b>. Beat it?
+            </p>
+          )}
           <p className="small">
             {!card
               ? ' '
