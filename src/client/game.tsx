@@ -91,6 +91,8 @@ const App = () => {
   const [practice, setPractice] = useState(false);
   const [commented, setCommented] = useState(false);
   const [firstScore, setFirstScore] = useState<number | null>(null);
+  const [howTo, setHowTo] = useState(false);
+  const [firstRes, setFirstRes] = useState<Reveal | null>(null); // the official (counted) play from this session
 
   const load = useCallback(() => {
     api<InitResponse>('/api/init')
@@ -215,6 +217,7 @@ const App = () => {
         if (res.counted) {
           setPractice(false);
           setFirstScore(res.score);
+          setFirstRes(res);
         }
       })
       .catch((e: Error) => {
@@ -241,6 +244,7 @@ const App = () => {
   };
 
   const practiceAgain = () => {
+    setHowTo(false);
     setPractice(true);
     setResult(null);
     setStage(null);
@@ -273,6 +277,8 @@ const App = () => {
 
   const showResult = phase === 'reveal' && result && (stage === 'stamp' || stage === null);
   const firstTime = ghost && phase === 'draw' && strokes.length === 0;
+  // The how-to row keeps its height for the whole drawing, so the buttons never jump mid-draw.
+  const showHowTo = firstTime || (howTo && (phase === 'draw' || phase === 'sending'));
   const officialScore = init.mine?.score ?? firstScore;
   const animateResult = liveReveal;
   const share = () => {
@@ -340,6 +346,7 @@ const App = () => {
           animate={animateResult}
           practice={practice && !result.counted}
           officialScore={officialScore}
+          official={init.mine ?? firstRes}
           commented={commented}
           challenge={challenge}
           onCrowd={() => open('crowd')}
@@ -374,6 +381,7 @@ const App = () => {
               ghost={firstTime}
               onFirstTouch={() => {
                 if (ghost) {
+                  setHowTo(true);
                   setGhost(false);
                   storage.set('mm:drew', '1');
                 }
@@ -389,8 +397,8 @@ const App = () => {
 
           {(phase === 'draw' || phase === 'sending') && (
             <>
-              <p className={`hint${firstTime ? ' how-to' : ''}`}>
-                {firstTime && <Mascot size={56} />}
+              <p className={`hint${showHowTo ? ' how-to' : ''}`}>
+                {showHowTo && <Mascot size={56} hidden={!firstTime} />}
                 One stroke for the mainland, one per island.
                 {strokes.length > 1 && <span className="muted"> {strokes.length}/8</span>}
               </p>

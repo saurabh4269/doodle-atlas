@@ -5,7 +5,9 @@ import { PlatePiece } from './Panels';
 import mascot from './assets/mascot.webp';
 
 /** The pencil mascot sticker, for the first-time how-to and empty states. */
-export const Mascot = ({ size = 64 }: { size?: number }) => <img className="mascot" src={mascot} alt="" width={size} height={size} draggable={false} />;
+export const Mascot = ({ size = 64, hidden = false }: { size?: number; hidden?: boolean }) => (
+  <img className="mascot" src={mascot} alt="" width={size} height={size} draggable={false} style={hidden ? { visibility: 'hidden' } : undefined} />
+);
 
 /**
  * Collectible "country card of the day". Gouache card art (FLUX.2-pro, one per country,

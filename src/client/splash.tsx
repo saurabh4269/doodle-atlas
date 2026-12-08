@@ -110,7 +110,7 @@ const Splash = () => {
       )}
 
       <button className="btn primary wide cta" onClick={play}>
-        <span>{played ? `You: ${Math.round(card!.myScore!)}% · See Reddit’s ${p.shape.name}` : `Draw ${p.shape.name}`}</span>
+        <span className="cta-label">{played ? `${Math.round(card!.myScore!)}% · See Reddit’s ${p.shape.name}` : `Draw ${p.shape.name}`}</span>
         <Arrow />
       </button>
       {played && card && card.players > 0 && (

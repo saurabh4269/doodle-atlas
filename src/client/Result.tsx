@@ -179,6 +179,8 @@ type ResultProps = {
   animate: boolean;
   practice: boolean;
   officialScore: number | null;
+  /** The official (counted) play, when known: the hub always leads with it, even after practice. */
+  official: Reveal | null;
   commented: boolean;
   challenge: Challenge | null;
   onCrowd: () => void;
@@ -250,7 +252,7 @@ export const ResultView = (p: ResultProps) => {
     return (
       <section className="story" aria-label={`Your ${init.name}`}>
         {skip}
-        <p className="eyebrow">{practice ? `Practice · your official score is ${officialScore !== null ? pct(officialScore) : 'saved'}` : 'Your drawing'}</p>
+        <p className="eyebrow">{practice ? `Practice · your official score is ${officialScore !== null ? pct(officialScore) : 'saved'}${officialScore !== null && Math.round(result.score) > Math.round(officialScore) ? ` · +${Math.round(result.score) - Math.round(officialScore)} on it, nice` : ''}` : 'Your drawing'}</p>
         <h1 className="display">Your {init.name}</h1>
         <div className="story-stage">
           <YourOverlay reveal={p.reveal} size={big} animate={p.animate} />
@@ -382,41 +384,55 @@ export const ResultView = (p: ResultProps) => {
     );
   }
 
-  // Summary hub: the score with Practice again right beside it, then everything else.
-  const me = result.me;
-  const card: AtlasEntry = { day: init.day, id: init.id, name: init.name, score: officialScore ?? result.score, drawing: result.drawing, answer: result.answer, mode: init.mode };
-  const thumb = practice ? Math.max(108, Math.min(150, Math.round(p.width * 0.36))) : 92;
+  // Summary hub: the official result and its card always lead; a practice run is a small secondary row.
+  const me = result.me ?? p.official?.me ?? null;
+  const off = practice ? p.official : result; // the counted play (null only if it predates this client)
+  const saved = off ? off.saved : result.saved;
+  const card: AtlasEntry = { day: init.day, id: init.id, name: init.name, score: officialScore ?? result.score, drawing: off?.drawing ?? result.drawing, answer: result.answer, mode: init.mode };
+  const thumb = 92;
+  const offScore = officialScore ?? result.score;
+  const diff = Math.round(result.score) - Math.round(offScore);
   return (
     <section className="hub" aria-label="Summary">
-      {!practice && (
-        <button className="hub-hero" onClick={result.saved ? p.onAtlas : () => showLoginPrompt()}>
-          <span className="hero-tilt">
-            <CountryCard e={card} w={Math.min(300, Math.round(p.width * 0.7))} lift />
-          </span>
-          <span className="hero-caption">
-            {result.saved ? (
-              <>
-                <b>Card earned</b> · {init.name} No. {init.number} is in your atlas
-              </>
-            ) : (
-              <>
-                <b>Sign in</b> to keep this card in your atlas
-              </>
-            )}
-          </span>
-        </button>
-      )}
+      <button className="hub-hero" onClick={saved ? p.onAtlas : () => showLoginPrompt()}>
+        <span className="hero-tilt">
+          <CountryCard e={card} w={Math.min(300, Math.round(p.width * 0.7))} lift={!practice} />
+        </span>
+        <span className="hero-caption">
+          {saved ? (
+            <>
+              <b>Card earned</b> · {init.name} No. {init.number} is in your atlas
+            </>
+          ) : (
+            <>
+              <b>Sign in</b> to keep this card in your atlas
+            </>
+          )}
+        </span>
+      </button>
       <div className="hub-score">
-        <YourOverlay reveal={p.reveal} size={thumb} animate={false} />
+        {!practice && <YourOverlay reveal={p.reveal} size={thumb} animate={false} />}
         <div className="hub-score-text">
-          <p className="eyebrow">{practice ? 'Practice' : `Your ${init.name}`}</p>
-          <p className="score-md">{pct(practice ? result.score : (officialScore ?? result.score))}</p>
-          <p className="small">{result.verdict}</p>
-          <button className="btn outline sm" onClick={p.onPractice}>
-            Practice again
-          </button>
+          <p className="eyebrow">Your {init.name}{practice ? ' · official' : ''}</p>
+          <p className="score-md">{pct(offScore)}</p>
+          {(!practice || off) && <p className="small">{practice ? off!.verdict : result.verdict}</p>}
+          {!practice && (
+            <button className="btn outline sm" onClick={p.onPractice}>
+              Practice again
+            </button>
+          )}
         </div>
       </div>
+      {practice && (
+        <button className="practice-row" onClick={p.onPractice}>
+          <YourOverlay reveal={p.reveal} size={52} animate={false} />
+          <span>
+            <b>Practice: {pct(result.score)}</b>
+            {diff > 0 ? ` · +${diff} on your official` : diff < 0 ? ` · ${diff} on your official` : ' · same as your official'}
+          </span>
+          <span className="practice-again">Try again →</span>
+        </button>
+      )}
       {!result.saved && (
         <p className="small">
           <button className="link" onClick={() => showLoginPrompt()}>
@@ -440,7 +456,7 @@ export const ResultView = (p: ResultProps) => {
           </span>
           <Arrow />
         </button>
-        {!practice && (
+        {officialScore !== null && (
           <button className="hub-row" onClick={p.onShare}>
             <span>
               <b>Challenge a friend</b>
@@ -449,7 +465,7 @@ export const ResultView = (p: ResultProps) => {
             <Arrow />
           </button>
         )}
-        {!practice && result.saved && !p.commented && (
+        {saved && officialScore !== null && !p.commented && (
           <button className="hub-row" onClick={p.onComment}>
             <span>
               <b>Comment my score</b>

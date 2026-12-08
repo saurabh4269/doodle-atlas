@@ -1645,3 +1645,38 @@ p {
     padding-top: 12px;
   }
 }
+
+/* judge round 3 */
+.cta .cta-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+@media (max-width: 420px) {
+  .cta {
+    font-size: 16px;
+  }
+}
+.practice-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 4px 0 6px;
+  padding: 8px 10px;
+  border: 1.5px dashed var(--petrol);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.practice-row > span:nth-child(2) {
+  flex: 1;
+}
+.practice-again {
+  font-weight: 700;
+  white-space: nowrap;
+}
