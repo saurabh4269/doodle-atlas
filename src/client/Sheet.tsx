@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { bounds, MAX_RINGS, ringArea, SHEET, type Shape } from '../shared/geo';
 import { C, neighbours as drawNeighbours, paper, pathData, pencil, setupCanvas, sheetView } from './render';
-import { buzz, reducedMotion, sound } from './sound';
-import { clock } from './lib';
+import { reducedMotion } from './senses';
+import * as sfx from './sfx';
 
 export type RevealData = { drawing: Shape; answer: Shape };
 
@@ -12,7 +12,8 @@ type Props = {
   nbNames?: string[];
   strokes: number[][];
   /** `time` = [down, up] in performance.now() ms for the stroke just added (replay timing). */
-  onStrokes: (next: number[][], time?: [number, number]) => void;
+  /** `time`: performance.now() of every captured point of the new stroke, aligned with its points. */
+  onStrokes: (next: number[][], time?: number[]) => void;
   locked: boolean;
   ghost: boolean;
   onFirstTouch: () => void;
@@ -33,6 +34,7 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
   const smooth = useRef<[number, number] | null>(null);
   const lastPx = useRef<[number, number, number] | null>(null);
   const downAt = useRef(0);
+  const ptTimes = useRef<number[]>([]);
   const [lifting, setLifting] = useState(false);
   const instantRef = useRef(instant);
   const stageRef = useRef(onRevealStage);
@@ -131,9 +133,10 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
     const p = toSheet(e);
     smooth.current = p;
     live.current = [Math.round(p[0]), Math.round(p[1])];
-    lastPx.current = [e.clientX, e.clientY, clock()];
     downAt.current = performance.now();
-    sound.scratchStart();
+    ptTimes.current = [downAt.current];
+    lastPx.current = [e.clientX, e.clientY, performance.now()];
+    sfx.pencil.start();
     paint();
   };
 
@@ -151,12 +154,14 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
       const lx = pts[pts.length - 2]!, ly = pts[pts.length - 1]!;
       if (Math.hypot(s[0] - lx, s[1] - ly) >= MIN_STEP && pts.length < 1200) {
         pts.push(Math.round(Math.max(-20, Math.min(SHEET + 20, s[0]))), Math.round(Math.max(-20, Math.min(SHEET + 20, s[1]))));
+        ptTimes.current.push(ev.timeStamp > 0 ? ev.timeStamp : performance.now());
       }
     }
     if (lastPx.current) {
-      const [x, y] = lastPx.current;
-      sound.scratchSpeed(Math.hypot(e.clientX - x, e.clientY - y));
-      lastPx.current = [e.clientX, e.clientY, clock()];
+      const [x, y, t] = lastPx.current;
+      const now = performance.now();
+      sfx.pencil.update(Math.hypot(e.clientX - x, e.clientY - y) / Math.max(4, now - t)); // CSS px per ms; silent when still
+      lastPx.current = [e.clientX, e.clientY, now];
     }
     paint();
   };
@@ -165,11 +170,11 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
     const pts = live.current;
     live.current = null;
     smooth.current = null;
-    sound.scratchStop();
+    sfx.pencil.stop();
     if (!pts) return;
     if (pts.length >= 8 && ringArea(pts) >= MIN_AREA) {
-      buzz(8);
-      onStrokes([...strokes, pts], [downAt.current, performance.now()]);
+      sfx.loopClose(); // click + haptic: the loop is closed and kept
+      onStrokes([...strokes, pts], ptTimes.current.slice(0, pts.length / 2));
     } else {
       if (pts.length >= 8) onTooSmall();
       paint();

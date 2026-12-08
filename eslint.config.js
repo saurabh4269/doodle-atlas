@@ -6,6 +6,8 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default defineConfig([
+  // Vendored from shared/senses (copied, never hand-edited): linted in its own repo folder.
+  { ignores: ["src/client/senses.ts", "src/client/sfx.ts"] },
   tseslint.configs.recommended,
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

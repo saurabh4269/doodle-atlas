@@ -1532,3 +1532,30 @@ p {
   align-items: center;
   gap: 10px;
 }
+
+/* Watch Reddit draw */
+.print-wrap {
+  position: relative;
+}
+.print-wrap .crowd-print {
+  display: block;
+}
+.watch-btn {
+  position: absolute;
+  left: 20px;
+  bottom: 12px;
+  padding: 8px 14px;
+  font: 600 15px/1 'DM Sans Variable', system-ui, sans-serif;
+  color: var(--stock);
+  background: var(--petrol);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(23, 63, 64, 0.35);
+  cursor: pointer;
+}
+.watch-btn[aria-pressed='true'] {
+  background: var(--pencil);
+}
+.replay-note {
+  margin: -4px 0 0;
+}

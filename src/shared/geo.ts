@@ -11,26 +11,48 @@ export const MAX_POINTS_PER_RING = 96;
 export const pack = (shape: Shape): string => shape.map((r) => r.join(',')).join(';');
 
 /**
- * Stroke timing for the "Watch Reddit draw" replay: per stroke, [start ms after the first touch,
- * duration ms]. Appended to a packed drawing as "|t0,dur;t0,dur" (unpack ignores it). Drawings
+ * Stroke timing for the "Watch Reddit draw" replay. Per stroke: [t0, dur, d1, d2, ...]
+ *  - t0: ms after the first touch of the drawing; dur: ms from pen down to pen up;
+ *  - d1..: ms between consecutive points of that stroke (one fewer than its points), so the
+ *    replay follows the player's real pencil speed. Older entries are just [t0, dur].
+ * Appended to a packed drawing as "|t0,dur,d1,...;t0,dur,..." (unpack ignores it). Drawings
  * without timing replay at a uniform pace.
  */
-export type Timing = [number, number][];
+export type Timing = number[][];
 export const MAX_T0 = 10 * 60_000;
 export const MAX_DUR = 2 * 60_000;
+export const MAX_STEP = 5_000;
 
-export const sanitiseTiming = (input: unknown, rings: number): Timing | null => {
-  if (!Array.isArray(input) || input.length !== rings) return null;
+const int = (v: unknown, lo: number, hi: number): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.max(lo, Math.min(hi, v))) : null;
+
+/** Never trusted: wrong shapes drop the timing; bad per-point lists fall back to [t0, dur]. */
+export const sanitiseTiming = (input: unknown, shape: Shape): Timing | null => {
+  if (!Array.isArray(input) || input.length !== shape.length) return null;
   const out: Timing = [];
   let prev = 0;
-  for (const t of input) {
-    if (!Array.isArray(t) || t.length !== 2) return null;
-    const [a, b] = t as unknown[];
-    if (typeof a !== 'number' || typeof b !== 'number' || !Number.isFinite(a) || !Number.isFinite(b)) return null;
-    const t0 = Math.round(Math.max(prev, Math.min(MAX_T0, a)));
-    const dur = Math.round(Math.max(1, Math.min(MAX_DUR, b)));
-    out.push([t0, dur]);
+  for (let k = 0; k < input.length; k++) {
+    const t = input[k] as unknown;
+    if (!Array.isArray(t) || t.length < 2) return null;
+    const a = int(t[0], 0, MAX_T0), b = int(t[1], 1, MAX_DUR);
+    if (a === null || b === null) return null;
+    const t0 = Math.max(prev, a);
     prev = t0;
+    const steps = t.length - 2;
+    const pts = shape[k]!.length / 2;
+    if (steps === pts - 1) {
+      const d: number[] = [];
+      for (let i = 2; i < t.length; i++) {
+        const v = int(t[i], 0, MAX_STEP);
+        if (v === null) break;
+        d.push(v);
+      }
+      if (d.length === steps) {
+        out.push([t0, b, ...d]);
+        continue;
+      }
+    }
+    out.push([t0, b]);
   }
   return out;
 };
@@ -41,8 +63,8 @@ export const packWithTiming = (shape: Shape, timing: Timing | null): string =>
 export const unpackTiming = (s: string): Timing | null => {
   const tail = s.split('|')[1];
   if (!tail) return null;
-  const t = tail.split(';').map((p) => p.split(',').map(Number) as [number, number]);
-  return t.every((x) => x.length === 2 && x.every(Number.isFinite)) ? t : null;
+  const t = tail.split(';').map((p) => p.split(',').map(Number));
+  return t.every((x) => x.length >= 2 && x.every(Number.isFinite)) ? t : null;
 };
 
 export const unpack = (s: string): Shape =>

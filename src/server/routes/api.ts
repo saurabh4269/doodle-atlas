@@ -231,7 +231,7 @@ api.post('/submit', async (c) => {
   const r = scoreDrawing(drawing, answer, p.mode === 'fill');
   const score10 = Math.round(r.iou * 1000);
   // Stroke timing is optional and only feeds the replay; it never affects the score.
-  const packed = packWithTiming(drawing, sanitiseTiming(body.timing, drawing.length));
+  const packed = packWithTiming(drawing, sanitiseTiming(body.timing, drawing));
   const { userId } = context;
 
   let counted = false;

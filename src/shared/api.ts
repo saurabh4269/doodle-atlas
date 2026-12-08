@@ -58,7 +58,7 @@ export type CardResponse = DayHeader & {
   yesterday: (DayHeader & { players: number; answer: Packed; drawings: Packed[] }) | null;
 };
 
-export type SubmitRequest = { day: string; drawing: number[][]; timing?: [number, number][] };
+export type SubmitRequest = { day: string; drawing: number[][]; timing?: number[][] };
 /** claim: logged-out only. The server keeps this drawing for 2 days so the player can log in and save it. */
 export type SubmitResponse = { type: 'submit'; claim?: string } & Reveal;
 export type ClaimRequest = { day: string; claim: string };

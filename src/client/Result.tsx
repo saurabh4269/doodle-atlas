@@ -2,11 +2,13 @@ import { showLoginPrompt } from '@devvit/web/client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AtlasEntry, CrowdResponse, InitResponse, Reveal } from '../shared/api';
 import { addDays, puzzleFor, tomorrowClue } from '../shared/day';
-import { bounds, unpack, type Shape } from '../shared/geo';
+import { bounds, unpack, unpackTiming, type Shape } from '../shared/geo';
 import type { Challenge } from './lib';
 import { api } from './lib';
 import { Arrow, THIN_CROWD } from './Panels';
 import { CountryCard } from './cards';
+import * as sfx from './sfx';
+import { REPLAY_ON, TARGET, buildTracks, playReplay, type ReplayHandle } from './replay';
 import { C, comparable, composite, fitRect, fitView, overlap, pathData, setupCanvas, type View } from './render';
 import type { RevealData } from './Sheet';
 
@@ -53,7 +55,11 @@ const CrowdPrint = ({ init, width }: { init: InitResponse; width: number }) => {
   const [data, setData] = useState<CrowdResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [played, setPlayed] = useState(false);
+  const handle = useRef<ReplayHandle | null>(null);
   const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => () => handle.current?.stop(), []);
 
   useEffect(() => {
     api<CrowdResponse>('/api/crowd?revealed=1').then(setData).catch((e: Error) => setErr(e.message));
@@ -62,22 +68,43 @@ const CrowdPrint = ({ init, width }: { init: InitResponse; width: number }) => {
   const prepared = useMemo(() => {
     if (!data) return null;
     const cmp = comparable(init.mode, unpack(data.answer), data.drawings.map(unpack));
+    const timings = data.drawings.map(unpackTiming);
     const [x0, y0, x1, y1] = bounds(cmp.answer);
     const aspect = (x1 - x0) / Math.max(1, y1 - y0);
     const room = (typeof window === 'undefined' ? 900 : window.innerHeight) - 360; // keep 'Your move' above the fold
     const h = Math.round(Math.max(220, Math.min(width * 1.05, 460, room, Math.max(width * 0.6, width / Math.max(0.4, aspect)))));
-    return { ...cmp, h };
+    const tracks = buildTracks(cmp.drawings, timings);
+    const sped = Math.max(0, ...tracks.map((t) => t.end)) > TARGET;
+    return { ...cmp, h, timings, tracks, sped };
   }, [data, init.mode, width]);
 
   useEffect(() => {
     const cv = ref.current;
-    if (!cv || !prepared) return;
+    if (!cv || !prepared || playing) return;
     const ctx = setupCanvas(cv, width, prepared.h);
     ctx.fillStyle = C.water;
     ctx.fillRect(0, 0, width, prepared.h);
     const v = fitRect(bounds(prepared.answer), width, prepared.h, 0.1);
     composite(ctx, prepared.drawings, v, width, { h: prepared.h, acetate: true });
-  }, [prepared, width]);
+  }, [prepared, width, playing]);
+
+  const watch = () => {
+    const cv = ref.current;
+    if (!cv || !prepared) return;
+    handle.current?.stop();
+    const ctx = setupCanvas(cv, width, prepared.h);
+    const v = fitRect(bounds(prepared.answer), width, prepared.h, 0.1);
+    const base = () => {
+      ctx.fillStyle = C.water;
+      ctx.fillRect(0, 0, width, prepared.h);
+    };
+    setPlaying(true);
+    handle.current = playReplay(ctx, prepared.tracks, v, base, () => {
+      handle.current = null;
+      setPlaying(false);
+      setPlayed(true);
+    });
+  };
 
   if (err)
     return (
@@ -99,12 +126,20 @@ const CrowdPrint = ({ init, width }: { init: InitResponse; width: number }) => {
   return (
     <>
       {data.drawings.length > 0 ? (
-        <canvas ref={ref} className="crowd-print bleed" role="img" aria-label={`${data.sampled} drawings of ${init.name} stacked`} />
+        <div className="print-wrap bleed">
+          <canvas ref={ref} className="crowd-print" role="img" aria-label={`${data.sampled} drawings of ${init.name} stacked`} />
+          {REPLAY_ON && (
+            <button className="watch-btn" onClick={playing ? () => handle.current?.stop() : watch} aria-pressed={playing}>
+              {playing ? '■ Stop' : played ? '↻ Watch again' : '▶ Watch Reddit draw'}
+            </button>
+          )}
+        </div>
       ) : (
         <div className="crowd-empty" style={{ width, height: Math.round(width * 0.6) }}>
           <p>No drawings yet. Be the first layer.</p>
         </div>
       )}
+      {REPLAY_ON && (playing || played) && prepared && <p className="small muted replay-note">{replayNote(prepared.drawings.length, prepared.timings.filter(Boolean).length, prepared.sped)}</p>}
       <p className="count-line">
         {n === 0
           ? 'Nobody has drawn it yet.'
@@ -137,6 +172,13 @@ type ResultProps = {
 
 /** Story position per result, kept across panel visits for this session. */
 const storyAt = new Map<string, number>();
+const heard = new Set<string>();
+/** Honest caption for the replay: how many drawings, and which ones have real timing. */
+const replayNote = (n: number, timed: number, sped: boolean) => {
+  const who = n === 1 ? 'The only drawing so far, redrawn' : `All ${n} drawings redrawn at once`;
+  const pace = timed === n ? `at the speed ${n === 1 ? 'the pencil' : 'each pencil'} really moved${sped ? ' (sped up)' : ''}` : timed === 0 ? 'at an even pace (these were drawn before timing was recorded)' : `at real pencil speed${sped ? ' (sped up)' : ''}; ${n - timed} older one${n - timed === 1 ? '' : 's'} at an even pace`;
+  return `${who} ${pace}.`;
+};
 const STEPS = 4; // your map, Reddit's map, your move, tomorrow; then the hub
 
 export const ResultView = (p: ResultProps) => {
@@ -151,6 +193,23 @@ export const ResultView = (p: ResultProps) => {
     window.scrollTo({ top: 0 });
   };
   const mine = Math.round(officialScore ?? result.score); // compare what the player sees
+  // Sound beats, once per story: the score sweep as the number lands, the paper lift as the card pops.
+  useEffect(() => {
+    const beat = `${key}:${step}`;
+    if (heard.has(beat)) return;
+    if (step === 0 && p.animate) {
+      heard.add(beat);
+      const t = setTimeout(() => sfx.scoreSweep(result.score), 480);
+      return () => clearTimeout(t);
+    }
+    if (step === 3) {
+      heard.add(beat);
+      sfx.paperLift();
+      const t = setTimeout(sfx.landTap, 450);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [key, step, p.animate, result.score]);
   const who = challenge?.from ? `u/${challenge.from}` : 'your friend';
   // The map gives way to the frame height so the next step never falls below the fold (Reddit's expanded view can be ~700px tall).
   const big = Math.max(190, Math.min(p.width, 340, (typeof window === 'undefined' ? 900 : window.innerHeight) - 480));

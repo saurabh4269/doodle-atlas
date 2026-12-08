@@ -121,7 +121,7 @@ http
       if (!dr) return json(res, { status: 'error', message: 'That drawing is too small or not closed. Try a bigger outline.' }, 400);
       const ans: Shape = shapes[p.id].parts;
       const s = Math.round(scoreDrawing(dr, ans, p.mode === 'fill').iou * 1000);
-      const row: Row = { u: ME, s, d: packWithTiming(dr, sanitiseTiming(b.timing, dr.length)), lol: 0, aim: 0 };
+      const row: Row = { u: ME, s, d: packWithTiming(dr, sanitiseTiming(b.timing, dr)), lol: 0, aim: 0 };
       const first = !mine && !loggedOut;
       if (first) store.get(day)!.set('me', row);
       await new Promise((ok) => setTimeout(ok, 350));

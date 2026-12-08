@@ -8,7 +8,8 @@ import { simplifyRing, unpack, type Shape } from '../shared/geo';
 import { api, readChallenge, shareChallenge, storage } from './lib';
 import { Sheet, type RevealData } from './Sheet';
 import { answerOnDrawing } from './render';
-import { buzz, sound } from './sound';
+import { haptic, isMuted, onMuteChange, setMuted } from './senses';
+import * as sfx from './sfx';
 import { Arrow, AtlasPanel, CommentSheet, CrowdPanel, GalleryPanel } from './Panels';
 import { ResultView } from './Result';
 import { Mascot } from './cards';
@@ -34,6 +35,33 @@ const useSheetSize = () => {
 
 const pct = (n: number) => `${Math.round(n)}%`;
 
+
+/**
+ * Per-point steps (ms) for a simplified ring, from the times of the captured points: each kept point
+ * takes the time at the same share of the stroke's length, so the replay follows the real pencil speed.
+ */
+const stepsOnto = (orig: number[], times: number[], ring: number[]): number[] => {
+  const cum = (r: number[]) => {
+    const c = [0];
+    for (let i = 2; i < r.length; i += 2) c.push(c[c.length - 1]! + Math.hypot(r[i]! - r[i - 2]!, r[i + 1]! - r[i - 1]!));
+    return c;
+  };
+  const co = cum(orig), cr = cum(ring);
+  const lo = co[co.length - 1] || 1, lr = cr[cr.length - 1] || 1;
+  const out: number[] = [];
+  let k = 0, prev = times[0]!;
+  for (let j = 0; j < cr.length; j++) {
+    const target = (cr[j]! / lr) * lo;
+    while (k < co.length - 2 && co[k + 1]! < target) k++;
+    const span = co[k + 1]! - co[k]!;
+    const f = span > 0 ? Math.min(1, Math.max(0, (target - co[k]!) / span)) : 0;
+    const t = times[k]! + (times[Math.min(k + 1, times.length - 1)]! - times[k]!) * f;
+    if (j > 0) out.push(Math.max(0, Math.round(t - prev)));
+    prev = t;
+  }
+  return out;
+};
+
 const App = () => {
   const px = useSheetSize();
   const [init, setInit] = useState<InitResponse | null>(null);
@@ -47,7 +75,18 @@ const App = () => {
   const savedScroll = useRef(0);
   const [toast, setToast] = useState<string | null>(null);
   const [ghost, setGhost] = useState(() => storage.get('mm:drew') !== '1');
-  const [soundOn, setSoundOn] = useState(sound.on);
+  // Sound is on after the first tap (the engine unlocks itself); the mute choice is remembered.
+  const [soundOn, setSoundOn] = useState(() => !isMuted());
+  useEffect(() => {
+    const wake = () => { if (!isMuted()) sfx.seaWash.start(); };
+    const offMute = onMuteChange((m) => { setSoundOn(!m); if (!m) wake(); });
+    // the sea is the room tone: start it on the first tap, and again after unmute or coming back to the tab
+    const first = () => setTimeout(wake, 0);
+    window.addEventListener('pointerup', first, { once: true });
+    const vis = () => { if (document.visibilityState === 'visible') setTimeout(wake, 60); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { offMute(); window.removeEventListener('pointerup', first); document.removeEventListener('visibilitychange', vis); };
+  }, []);
   const [practice, setPractice] = useState(false);
   const [commented, setCommented] = useState(false);
   const [firstScore, setFirstScore] = useState<number | null>(null);
@@ -122,10 +161,10 @@ const App = () => {
     return { drawing, answer: answerOnDrawing(init.mode, unpack(result.answer), drawing) };
   }, [result, init]);
 
-  // Replay timing, aligned with `strokes`: [down, up] in performance.now() ms. Not persisted, so a
-  // reloaded drawing simply has no timing (it then replays at a uniform pace).
-  const times = useRef<([number, number] | null)[]>([]);
-  const changeStrokes = (next: number[][], time?: [number, number]) => {
+  // Replay timing, aligned with `strokes`: performance.now() of every captured point. Not persisted,
+  // so a reloaded drawing simply has no timing (it then replays at a uniform pace).
+  const times = useRef<(number[] | null)[]>([]);
+  const changeStrokes = (next: number[][], time?: number[]) => {
     times.current = next.length > strokes.length && time ? [...times.current.slice(0, strokes.length), time] : times.current.slice(0, next.length);
     while (times.current.length < next.length) times.current.unshift(null);
     setStrokes(next);
@@ -142,8 +181,7 @@ const App = () => {
   const submit = () => {
     setOverlay(null);
     if (!init || !strokes.length) return;
-    sound.tock();
-    buzz(10);
+    haptic(10);
     setPhase('sending');
     const drawing = strokes.map((r) => {
       const pts: [number, number][] = [];
@@ -153,8 +191,8 @@ const App = () => {
     const t = times.current;
     const first = t[0]?.[0];
     const timing =
-      first !== undefined && t.length === drawing.length && t.every(Boolean)
-        ? t.map((x) => [Math.round(x![0] - first), Math.round(x![1] - x![0])] as [number, number])
+      first !== undefined && t.length === drawing.length && t.every((x, k) => x && x.length === strokes[k]!.length / 2)
+        ? t.map((x, k) => [Math.round(x![0]! - first), Math.max(1, Math.round(x![x!.length - 1]! - x![0]!)), ...stepsOnto(strokes[k]!, x!, drawing[k]!)])
         : undefined;
     const send = () => api<SubmitResponse>('/api/submit', { day: init.day, drawing, ...(timing ? { timing } : {}) });
     send()
@@ -164,6 +202,7 @@ const App = () => {
         // Keep only the first logged-out drawing of the day: that is the one logging in saves.
         if (res.claim && !storage.get(`mm:claim:${init.day}`)) storage.set(`mm:claim:${init.day}`, res.claim);
         setStage('ink'); // the sheet plays the cut-paper lift, then moves to 'stamp'
+        sfx.paperLift();
         setResult(res);
         setLiveReveal(true);
         setPhase('reveal');
@@ -181,8 +220,8 @@ const App = () => {
   const onStage = useCallback((s: 'ink' | 'tint' | 'stamp') => {
     setStage(s);
     if (s === 'stamp') {
-      sound.stamp();
-      buzz([12, 40, 18]);
+      sfx.landTap();
+      haptic(12);
       window.scrollTo({ top: 0 });
     }
   }, []);
@@ -271,9 +310,9 @@ const App = () => {
         </span>
         <button
           className="icon-btn"
-          aria-label={soundOn ? 'Sound on' : 'Sound off'}
-          aria-pressed={soundOn}
-          onClick={() => setSoundOn(sound.toggle())}
+          aria-label={soundOn ? 'Mute sound' : 'Turn sound on'}
+          aria-pressed={!soundOn}
+          onClick={() => setMuted(soundOn)}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor" />
