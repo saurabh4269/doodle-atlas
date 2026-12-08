@@ -196,14 +196,16 @@ export const ResultView = (p: ResultProps) => {
       const t = setTimeout(() => sfx.scoreSweep(result.score), 480);
       return () => clearTimeout(t);
     }
-    if (step === 3) {
-      heard.add(beat);
+    // the card pops (on card 4, or on the summary if the story was skipped or already seen)
+    const popped = heard.has(`${key}:3`) || heard.has(`${key}:hub`);
+    if (step === 3 || (step >= STEPS && !practice && !popped)) {
+      heard.add(step === 3 ? beat : `${key}:hub`);
       sfx.paperLift();
       const t = setTimeout(sfx.landTap, 450);
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [key, step, p.animate, result.score]);
+  }, [key, step, p.animate, result.score, practice]);
   const who = challenge?.from ? `u/${challenge.from}` : 'your friend';
   // The map gives way to the frame height so the next step never falls below the fold (Reddit's expanded view can be ~700px tall).
   const big = Math.max(190, Math.min(p.width, 340, (typeof window === 'undefined' ? 900 : window.innerHeight) - 480));
@@ -355,9 +357,27 @@ export const ResultView = (p: ResultProps) => {
   // Summary hub: the score with Practice again right beside it, then everything else.
   const me = result.me;
   const card: AtlasEntry = { day: init.day, id: init.id, name: init.name, score: officialScore ?? result.score, drawing: result.drawing, answer: result.answer, mode: init.mode };
-  const thumb = Math.max(108, Math.min(150, Math.round(p.width * 0.36)));
+  const thumb = practice ? Math.max(108, Math.min(150, Math.round(p.width * 0.36))) : 92;
   return (
     <section className="hub" aria-label="Summary">
+      {!practice && (
+        <button className="hub-hero" onClick={result.saved ? p.onAtlas : () => showLoginPrompt()}>
+          <span className="hero-tilt">
+            <CountryCard e={card} w={Math.min(300, Math.round(p.width * 0.7))} lift />
+          </span>
+          <span className="hero-caption">
+            {result.saved ? (
+              <>
+                <b>Card earned</b> · {init.name} No. {init.number} is in your atlas
+              </>
+            ) : (
+              <>
+                <b>Sign in</b> to keep this card in your atlas
+              </>
+            )}
+          </span>
+        </button>
+      )}
       <div className="hub-score">
         <YourOverlay reveal={p.reveal} size={thumb} animate={false} />
         <div className="hub-score-text">
@@ -369,16 +389,6 @@ export const ResultView = (p: ResultProps) => {
           </button>
         </div>
       </div>
-      {!practice && (
-        <button className="hub-card" onClick={result.saved ? p.onAtlas : () => showLoginPrompt()}>
-          <CountryCard e={card} w={84} />
-          <span>
-            <b>{result.saved ? 'Card earned' : 'Card waiting'}</b>
-            <small>{result.saved ? `${init.name}, No. ${init.number}, is in your atlas.` : 'Sign in to keep it in your atlas.'}</small>
-          </span>
-          <Arrow />
-        </button>
-      )}
       {!result.saved && (
         <p className="small">
           <button className="link" onClick={() => showLoginPrompt()}>
