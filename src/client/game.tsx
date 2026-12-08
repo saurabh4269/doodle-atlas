@@ -1,24 +1,24 @@
 import './index.css';
 
-import { showLoginPrompt } from '@devvit/web/client';
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ClaimResponse, InitResponse, Reveal, SubmitResponse } from '../shared/api';
-import { MODE_LABEL, prettyDay, puzzleFor } from '../shared/day';
+import { accentFor, MODE_LABEL, stampDay } from '../shared/day';
 import { simplifyRing, unpack, type Shape } from '../shared/geo';
-import { api, readChallenge, shareChallenge, storage, type Challenge } from './lib';
+import { api, readChallenge, shareChallenge, storage } from './lib';
 import { Sheet, type RevealData } from './Sheet';
 import { answerOnDrawing } from './render';
 import { buzz, sound } from './sound';
-import { AtlasPanel, CommentSheet, CrowdPanel, GalleryPanel, MiniComposite, MiniSheet } from './Panels';
+import { Arrow, AtlasPanel, CommentSheet, CrowdPanel, GalleryPanel, MiniComposite, MiniSheet } from './Panels';
+import { ResultView } from './Result';
 
-type Overlay = null | 'crowd' | 'gallery' | 'atlas' | 'comment';
+type Overlay = null | 'crowd' | 'gallery' | 'atlas' | 'comment' | 'confirm';
 type Phase = 'loading' | 'error' | 'draw' | 'sending' | 'reveal';
 
 const useSheetSize = () => {
   const calc = () => {
-    const w = Math.min(window.innerWidth - 24, 560);
-    const h = window.innerHeight - 250; // room for header + controls
+    const w = Math.min(window.innerWidth - 40, 560); // 20 px page margins
+    const h = window.innerHeight - 280; // room for header, prompt + controls
     return Math.max(260, Math.floor(Math.min(w, Math.max(h, 300))));
   };
   const [px, setPx] = useState(calc);
@@ -40,6 +40,7 @@ const App = () => {
   const [strokes, setStrokes] = useState<number[][]>([]);
   const [result, setResult] = useState<Reveal | null>(null);
   const [stage, setStage] = useState<'ink' | 'tint' | 'stamp' | null>(null);
+  const [liveReveal, setLiveReveal] = useState(false);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const savedScroll = useRef(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -124,7 +125,15 @@ const App = () => {
     if (init) storage.set(`mm:strokes:${init.day}`, JSON.stringify(next));
   };
 
+  // The first drawing of the day counts, so ask once before spending it (logged-in, not practice).
+  const askSubmit = () => {
+    if (!init || !strokes.length) return;
+    if (init.username && !init.mine && !practice && firstScore === null) setOverlay('confirm');
+    else submit();
+  };
+
   const submit = () => {
+    setOverlay(null);
     if (!init || !strokes.length) return;
     sound.tock();
     buzz(10);
@@ -141,8 +150,9 @@ const App = () => {
         storage.set(`mm:strokes:${init.day}`, '');
         // Keep only the first logged-out drawing of the day: that is the one logging in saves.
         if (res.claim && !storage.get(`mm:claim:${init.day}`)) storage.set(`mm:claim:${init.day}`, res.claim);
-        setStage(null);
+        setStage('ink'); // the sheet plays the cut-paper lift, then moves to 'stamp'
         setResult(res);
+        setLiveReveal(true);
         setPhase('reveal');
         if (res.counted) {
           setPractice(false);
@@ -160,6 +170,7 @@ const App = () => {
     if (s === 'stamp') {
       sound.stamp();
       buzz([12, 40, 18]);
+      window.scrollTo({ top: 0 });
     }
   }, []);
 
@@ -184,17 +195,17 @@ const App = () => {
     return (
       <main className="page center">
         {phase === 'error' ? (
-          <div className="stack center-text">
+          <div className="stack">
             <p className="display-md">The map got soggy.</p>
             <p className="muted">{error}</p>
             <button className="btn primary" onClick={retry}>
-              Try again
+              <span>Try again</span>
             </button>
           </div>
         ) : (
           <div className="unfold">
             <div className="unfold-sheet" />
-            <p className="muted italic">Unfolding the map…</p>
+            <p className="muted">Unfolding today’s map…</p>
           </div>
         )}
       </main>
@@ -205,6 +216,7 @@ const App = () => {
   const showResult = phase === 'reveal' && result && (stage === 'stamp' || stage === null);
   const firstTime = ghost && phase === 'draw' && strokes.length === 0;
   const officialScore = init.mine?.score ?? firstScore;
+  const animateResult = liveReveal;
   const share = () => {
     const score = officialScore ?? result?.score;
     if (score === undefined || score === null) return;
@@ -236,12 +248,13 @@ const App = () => {
   if (overlay === 'atlas') return <AtlasPanel init={init} px={px} onClose={() => open(null)} />;
 
   return (
-    <main className="page">
+    <main className="page" style={{ '--accent': accentFor(init.day).hex } as CSSProperties}>
       <header className="masthead">
         <span className="brand">Doodle Atlas</span>
-        <span className="plate">
-          No. {init.number} · {prettyDay(init.day)}
-          {!init.isToday && <em> · archive</em>}
+        <span className="date">
+          <i className="tile" aria-hidden="true" />
+          No. {init.number} · {stampDay(init.day)}
+          {!init.isToday && ' · archive'}
         </span>
         <button
           className="icon-btn"
@@ -260,135 +273,118 @@ const App = () => {
         </button>
       </header>
 
-      <section className="title-block">
-        <h1 className="display">
-          {phase === 'reveal' ? 'This is' : 'Draw'} <em>{init.name}</em>
-          {phase === 'reveal' ? '' : ' from memory'}
-        </h1>
-        <p className="sub">
-          <span className={`chip chip-${init.mode}`}>{mode.title}</span>
-          <span className="muted">{practice ? 'Practice round: it won’t count.' : mode.blurb}</span>
-        </p>
-      </section>
-
-      {challenge && phase !== 'reveal' && (
-        <p className="challenge" role="note">
-          <b>{challenge.from ? `u/${challenge.from}` : 'A friend'}</b> says they matched <b>{pct(challenge.score)}</b> of the
-          real {init.name}. Can you beat it?
-        </p>
-      )}
-
-      <div className="sheet-wrap" style={{ width: px }}>
-        <Sheet
-          px={px}
-          nb={nb}
-          nbNames={nbNames}
-          strokes={phase === 'reveal' ? [] : strokes}
-          onStrokes={changeStrokes}
-          locked={phase !== 'draw'}
-          ghost={firstTime}
-          onFirstTouch={() => {
-            if (ghost) {
-              setGhost(false);
-              storage.set('mm:drew', '1');
-            }
-          }}
-          onTooSmall={() => setToast('Bigger! Draw the whole outline in one go.')}
-          reveal={phase === 'reveal' ? reveal : null}
-          instant={stage === 'stamp'}
-          onRevealStage={onStage}
-        />
-        {phase === 'reveal' && result && (stage === 'stamp' || stage === null) && (
-          <div className={`stamp ${result.score >= 80 ? 'gilt' : ''}`} aria-live="polite">
-            <span className="stamp-num">{pct(result.score)}</span>
-            <span className="stamp-cap">{practice && !result.counted ? 'practice' : 'match'}</span>
-          </div>
-        )}
-        {phase === 'reveal' && (stage === 'tint' || stage === 'stamp' || stage === null) && (
-          <div className="legend" aria-hidden="true">
-            <span><i className="sw sw-pencil" />your line</span>
-            <span><i className="sw sw-ink" />the real {init.name}</span>
-            <span><i className="sw sw-miss" />missed</span>
-          </div>
-        )}
-        {phase === 'reveal' && init.mode === 'fill' && (stage === 'stamp' || stage === null) && (
-          <ScaleBar px={px} km={puzzleFor(init.day).shape.km} />
-        )}
-        {firstTime && <p className="hint first">Draw the outline in one go. Lift to close it.</p>}
-        {phase === 'sending' && <div className="sending">Inking…</div>}
-      </div>
-
-      {(phase === 'draw' || phase === 'sending') && (
-        <>
-          <div className="controls">
-            <button className="btn ghost-btn" disabled={!strokes.length || phase !== 'draw'} onClick={() => changeStrokes(strokes.slice(0, -1))}>
-              Undo
-            </button>
-            <button className="btn ghost-btn" disabled={!strokes.length || phase !== 'draw'} onClick={() => changeStrokes([])}>
-              Clear
-            </button>
-            <button className="btn primary grow" disabled={!strokes.length || phase !== 'draw'} onClick={submit}>
-              {phase === 'sending' ? 'Inking…' : practice ? 'Check practice' : 'Submit drawing'}
-            </button>
-          </div>
-          <p className="hint">
-            {strokes.length === 0
-              ? `No peeking: the real outline only comes back after you submit.`
-              : `Islands? Add another stroke (${strokes.length}/8). Happy? Submit.`}
-          </p>
-        </>
-      )}
-
-      {showResult && result && (
-        <ResultCard
+      {showResult && result && reveal ? (
+        <ResultView
           init={init}
           result={result}
+          reveal={reveal}
+          width={px}
+          animate={animateResult}
           practice={!result.counted && !init.mine && result.saved}
           officialScore={officialScore}
           commented={commented}
+          challenge={challenge}
           onCrowd={() => open('crowd')}
           onAtlas={() => open('atlas')}
           onComment={() => setOverlay('comment')}
           onPractice={practiceAgain}
-          challenge={challenge}
           onShare={share}
         />
-      )}
+      ) : (
+        <>
+          <section className="title-block">
+            <p className="eyebrow">{practice ? 'Practice round · it won’t count' : mode.title}</p>
+            <h1 className="display">Draw {init.name}</h1>
+            <p className="lede">{mode.instruction}</p>
+          </section>
 
-      {phase !== 'reveal' && init.yesterday && init.yesterday.players > 0 && (
-        <section className="yesterday">
-          <h2 className="section-title">
-            Yesterday: <em>{init.yesterday.name}</em>
-          </h2>
-          <div className="yesterday-row">
-            <MiniComposite
-              px={128}
-              mode={init.yesterday.mode}
-              answer={init.yesterday.answer}
-              drawings={init.yesterday.drawings}
+          {challenge && (
+            <p className="challenge" role="note">
+              <b>{challenge.from ? `u/${challenge.from}` : 'A friend'}</b> says they matched <b>{pct(challenge.score)}</b> of the
+              real {init.name}. Can you beat it?
+            </p>
+          )}
+
+          <div className="sheet-wrap" style={{ width: px }}>
+            <Sheet
+              px={px}
+              nb={nb}
+              nbNames={nbNames}
+              strokes={phase === 'reveal' ? [] : strokes}
+              onStrokes={changeStrokes}
+              locked={phase !== 'draw'}
+              ghost={firstTime}
+              onFirstTouch={() => {
+                if (ghost) {
+                  setGhost(false);
+                  storage.set('mm:drew', '1');
+                }
+              }}
+              onTooSmall={() => setToast('Bigger! Draw the whole outline in one go.')}
+              reveal={phase === 'reveal' ? reveal : null}
+              instant={stage === 'stamp'}
+              onRevealStage={onStage}
             />
-            <div className="stack-sm">
-              <p className="small">
-                Reddit's {init.yesterday.name}, from {init.yesterday.players} drawing
-                {init.yesterday.players === 1 ? '' : 's'}
-                {init.yesterday.avg !== null ? ` · average ${pct(init.yesterday.avg)}` : ''}.
-              </p>
-              {init.yesterday.top && (
-                <p className="small">
-                  Sharpest pencil: <b>u/{init.yesterday.top.username}</b> ({pct(init.yesterday.top.score)})
-                </p>
-              )}
-              {init.yesterday.shame && init.yesterday.shame.owner !== init.yesterday.top?.owner && (
-                <div className="shame-peek">
-                  <MiniSheet px={56} mode={init.yesterday.mode} answer={init.yesterday.answer} drawing={init.yesterday.shame.drawing} />
-                  <p className="small">
-                    Hall of Shame: u/{init.yesterday.shame.username} ({pct(init.yesterday.shame.score)})
-                  </p>
-                </div>
-              )}
-            </div>
+            {firstTime && <p className="hint-first">Draw the outline in one go. Lift to close it.</p>}
+            {phase === 'sending' && <div className="sending">Checking your outline…</div>}
           </div>
-        </section>
+
+          {(phase === 'draw' || phase === 'sending') && (
+            <>
+              <p className="hint">
+                Lift to close. Add a stroke for each island.
+                {strokes.length > 1 && <span className="muted"> {strokes.length} of 8 strokes.</span>}
+              </p>
+              <div className="controls">
+                <button className="btn outline" disabled={!strokes.length || phase !== 'draw'} onClick={() => changeStrokes(strokes.slice(0, -1))}>
+                  Undo
+                </button>
+                <button className="btn outline" disabled={!strokes.length || phase !== 'draw'} onClick={() => changeStrokes([])}>
+                  Clear
+                </button>
+                <button className="btn primary grow" disabled={!strokes.length || phase !== 'draw'} onClick={askSubmit}>
+                  <span>{phase === 'sending' ? 'Checking…' : practice ? 'Check practice' : 'Submit drawing'}</span>
+                  <Arrow />
+                </button>
+              </div>
+              <p className="fineprint">No peeking: the real outline only comes back after you submit.</p>
+            </>
+          )}
+
+          {phase !== 'reveal' && init.yesterday && init.yesterday.players > 0 && init.yesterday.drawings.length > 0 && (
+            <section className="yesterday">
+              <p className="eyebrow">Yesterday’s crowd drawing</p>
+              <h2 className="display-sm">Reddit’s {init.yesterday.name}</h2>
+              <div className="yesterday-row">
+                <MiniComposite
+                  px={112}
+                  mode={init.yesterday.mode}
+                  answer={init.yesterday.answer}
+                  drawings={init.yesterday.drawings}
+                />
+                <div className="stack-sm">
+                  <p className="small">
+                    {init.yesterday.players} drawing{init.yesterday.players === 1 ? '' : 's'}
+                    {init.yesterday.avg !== null ? ` · average ${pct(init.yesterday.avg)}` : ''}.
+                  </p>
+                  {init.yesterday.top && (
+                    <p className="small">
+                      Sharpest pencil: <b>u/{init.yesterday.top.username}</b> ({pct(init.yesterday.top.score)})
+                    </p>
+                  )}
+                  {init.yesterday.shame && init.yesterday.shame.owner !== init.yesterday.top?.owner && (
+                    <div className="shame-peek">
+                      <MiniSheet px={52} mode={init.yesterday.mode} answer={init.yesterday.answer} drawing={init.yesterday.shame.drawing} />
+                      <p className="small">
+                        Hall of Shame: u/{init.yesterday.shame.username} ({pct(init.yesterday.shame.score)})
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       <footer className="colophon">
@@ -396,6 +392,23 @@ const App = () => {
       </footer>
 
       {toastEl}
+
+      {overlay === 'confirm' && (
+        <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+          <div className="modal">
+            <h3 className="display-sm" id="confirm-title">Count this drawing for today?</h3>
+            <p className="small">Your first drawing is the one on Reddit’s map. You can practise as much as you like afterwards.</p>
+            <div className="btn-row">
+              <button className="btn outline" onClick={() => setOverlay(null)}>
+                Keep drawing
+              </button>
+              <button className="btn primary grow" onClick={submit}>
+                <span>Count drawing</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {overlay === 'comment' && (
         <CommentSheet
@@ -410,108 +423,6 @@ const App = () => {
         />
       )}
     </main>
-  );
-};
-
-/** A real scale bar: kilometres come from the shape's framing at build time. */
-const ScaleBar = ({ px, km }: { px: number; km: number }) => {
-  const target = km / 5;
-  const nice = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].reduce((b, n) => (Math.abs(n - target) < Math.abs(b - target) ? n : b));
-  const w = (nice / km) * px;
-  return (
-    <div className="scalebar" aria-label={`Scale: ${nice} kilometres`}>
-      <div className="scalebar-bar" style={{ width: w }}>
-        <i />
-        <i />
-      </div>
-      <span>{nice} km</span>
-    </div>
-  );
-};
-
-type ResultProps = {
-  init: InitResponse;
-  result: Reveal;
-  practice: boolean;
-  officialScore: number | null;
-  commented: boolean;
-  onCrowd: () => void;
-  onAtlas: () => void;
-  onComment: () => void;
-  onPractice: () => void;
-  challenge: Challenge | null;
-  onShare: () => void;
-};
-
-const ResultCard = ({ init, result, practice, officialScore, commented, onCrowd, onAtlas, onComment, onPractice, challenge, onShare }: ResultProps) => {
-  const me = result.me;
-  return (
-    <section className="result-card" aria-label="Your result">
-      <p className="verdict">“{result.verdict}”</p>
-      {practice ? (
-        <p className="result-line">
-          Practice round. Your first try{officialScore !== null ? ` (${pct(officialScore)})` : ''} is the one that counts.
-        </p>
-      ) : !result.saved ? (
-        <p className="result-line">
-          You're not logged in, so this drawing isn't on Reddit's map yet.{' '}
-          <button className="link" onClick={() => showLoginPrompt()}>
-            Log in to save it
-          </button>{' '}
-          (your first drawing today is kept), see where you rank and start a streak.
-        </p>
-      ) : result.players <= 1 ? (
-        <p className="result-line">You're the first mapmaker today. The crowd map fills in as Reddit plays, so check back tonight.</p>
-      ) : (
-        <p className="result-line">
-          Better than <b>{result.percentile ?? 0}%</b> of {result.players} mapmakers
-          {result.avg !== null ? ` · Reddit's average ${pct(result.avg)}` : ''}.
-        </p>
-      )}
-      {challenge && !practice && (() => {
-        const mine = Math.round(officialScore ?? result.score); // compare what the player sees
-        const who = challenge.from ? `u/${challenge.from}` : 'your friend';
-        return (
-          <p className="result-line challenge-result">
-            {mine > challenge.score
-              ? `You beat ${who}'s ${pct(challenge.score)}. Send it back.`
-              : mine === challenge.score
-                ? `Dead heat with ${who} at ${pct(challenge.score)}.`
-                : `${challenge.from ? `u/${challenge.from}` : 'Your friend'} still leads with ${pct(challenge.score)}.`}
-          </p>
-        );
-      })()}
-      {me && (
-        <div className="stats-row">
-          <div><b>{me.streak}</b><span>day streak</span></div>
-          <div><b>{me.played}</b><span>places drawn</span></div>
-          <div><b>{pct(me.avg)}</b><span>your average</span></div>
-        </div>
-      )}
-      <button className="btn primary wide" onClick={onCrowd}>
-        See Reddit's {init.name} →
-      </button>
-      <div className="secondary-row">
-        {result.saved && !practice && (
-          <button className="btn ghost-btn" onClick={onComment} disabled={commented}>
-            {commented ? 'Commented ✓' : 'Comment my score'}
-          </button>
-        )}
-        {result.saved && (
-          <button className="btn ghost-btn" onClick={onAtlas}>
-            Your map
-          </button>
-        )}
-        {!practice && (
-          <button className="btn ghost-btn" onClick={onShare}>
-            Challenge a friend
-          </button>
-        )}
-        <button className="btn ghost-btn" onClick={onPractice}>
-          Practice again
-        </button>
-      </div>
-    </section>
   );
 };
 

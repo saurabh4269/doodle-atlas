@@ -1,8 +1,8 @@
-# Doodle Atlas — design (internal code name: Mental Map)
+# Doodle Atlas — design
 
 > Draw today's place from memory. Then see what Reddit, all together, thinks it looks like.
 
-This document is the build contract. `specs/mental-map.md` is the floor.
+This document is the build contract. The original game spec is the floor. **Visual direction is now "Cut-Paper Coast v2" (see the note at the end); sections 1–3 describe the first, superseded notebook look.**
 
 ## 0. The feeling we are after
 
@@ -33,7 +33,7 @@ Not a UI kit. Each screen is a page from a slightly battered 19th-century field 
 ## 2. Screens, moment by moment
 
 ### Feed card (inline `splash`, tiny, no drawing)
-`MENTAL MAP · Plate No. 2 · Tue 8 Dec`. The big line reads **Draw *Italy* from memory**, with the mode chip under it ("Fill the gap: neighbours shown"). On the left is an empty dotted plate frame with a compass rose (never the answer). On the right is **yesterday's crowd composite** as a small blue watercolour thumbnail: "Yesterday Reddit drew France like this". Below sit the real stats ("212 drew it · average 58%"). The cold start reads "Be the first to draw it today". The button is **Draw it →**, or after playing "You: 73% · See Reddit's Italy →". There is no scrolling and no touch handlers inline. The only interactive element is the button, which calls `requestExpandedMode`.
+`DOODLE ATLAS · No. 2 · 08 DEC`. The big line reads **Draw *Italy* from memory**, with the mode chip under it ("Fill the gap: neighbours shown"). On the left is an empty dotted plate frame with a compass rose (never the answer). On the right is **yesterday's crowd composite** as a small blue watercolour thumbnail: "Yesterday Reddit drew France like this". Below sit the real stats ("212 drew it · average 58%"). The cold start reads "Be the first to draw it today". The button is **Draw it →**, or after playing "You: 73% · See Reddit's Italy →". There is no scrolling and no touch handlers inline. The only interactive element is the button, which calls `requestExpandedMode`.
 
 ### Draw (expanded `game`)
 - Header strip: plate no., date, the name in display type, mode chip, sound toggle.
@@ -113,3 +113,12 @@ Drawings are packed as `x,y,x,y;x,y…` ints in 0–1000 (≤ 96 points per stro
 - **Polish:** a hand-built cartographic identity, real geometry, reduced-motion, sound off by default, 360 px first, no scroll traps, honest cold-start copy.
 - **Reddit-y:** the crowd composite *is* the community: the game literally draws "what Reddit thinks". There is a gallery with usernames, reactions, a Hall of Shame and the pinned "Show us your Italy" thread. It is human creativity, with no karma or Snoo theming.
 - **Daily content:** a curated 63-day calendar with a weekly curve (fill → blank → Sunday boss). Yesterday's composite and the personal map that grows by one place a day give a reason to come back.
+
+
+## Cut-Paper Coast v2 (current visual direction)
+
+- Tokens: paper stock #FFF2DA, petrol ink #173F40, pencil-red #AB422D, water #CDE7DF, land #EADBAB. Square corners everywhere. Fraunces (display) and DM Sans (UI).
+- Every day gets a plate number and an accent from a 7-colour rotation (`ACCENTS` in `src/shared/day.ts`). The feed illustration is country-neutral and reframed per day.
+- Reveal: the player's shape lifts as a cut-paper piece with a layered shadow while the real outline inks underneath (≤1.2 s; reduced motion skips it).
+- One result screen: "Your Italy" (overlay, %, verdict) above "Reddit's Italy" (the real density print, banded petrol tones, consensus line only when n ≥ 2), then Challenge a friend, Comment my score and a tomorrow teaser that never names the place.
+- Atlas: one plate per day played, empty dashed slots for missed days.

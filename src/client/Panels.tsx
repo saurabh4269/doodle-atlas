@@ -12,7 +12,7 @@ import type {
 } from '../shared/api';
 import type { Mode } from '../shared/catalog.gen';
 import { SHAPES } from '../shared/catalog.gen';
-import { prettyDay } from '../shared/day';
+import { accentFor, addDays, plateNumber, prettyDay } from '../shared/day';
 import { alignTo, mapShape, shapeArea, shapeCentroid, unpack, type Shape } from '../shared/geo';
 import { api } from './lib';
 import {
@@ -31,9 +31,26 @@ import {
   tracePath,
   type View,
 } from './render';
-import { Compass } from './Sheet';
 
 const pct = (n: number) => `${Math.round(n)}%`;
+
+/** A long thin arrow, drawn (no glyph fallback differences between fonts). */
+export const Arrow = ({ back = false }: { back?: boolean }) => (
+  <svg className="arrow" width="22" height="12" viewBox="0 0 22 12" aria-hidden="true" style={back ? { transform: 'scaleX(-1)' } : undefined}>
+    <path d="M0 6h20M15 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+  </svg>
+);
+
+export const crowdCaption = (players: number, sampled: number, saved = true): string =>
+  players === 0
+    ? saved
+      ? 'No drawings yet. Be the first mapmaker.'
+      : 'No saved drawings yet. Sign in and yours becomes the first layer.'
+    : players === 1
+      ? saved
+        ? 'Your drawing is the first layer.'
+        : '1 drawing so far. Darker areas mean more agreement.'
+      : `${players} drawings${sampled < players ? ` (${sampled} shown)` : ''}. Darker areas mean more agreement.`;
 
 const Panel = ({ title, onClose, children, back = 'Back' }: { title: ReactNode; onClose: () => void; children: ReactNode; back?: string }) => {
   useEffect(() => {
@@ -45,11 +62,12 @@ const Panel = ({ title, onClose, children, back = 'Back' }: { title: ReactNode; 
     <div className="panel" role="dialog" aria-modal="true">
       <div className="panel-inner">
         <header className="panel-head">
-          <button className="btn ghost-btn small-btn" onClick={onClose}>
-            ← {back}
+          <button className="back-btn" onClick={onClose}>
+            <Arrow back />
+            {back}
           </button>
         </header>
-        <h2 className="display panel-title">{title}</h2>
+        <h2 className="display-md panel-title">{title}</h2>
         {children}
       </div>
     </div>
@@ -68,11 +86,8 @@ export const MiniSheet = ({ px, mode, answer, drawing }: { px: number; mode: Mod
     const d = unpack(drawing);
     const a = answerOnDrawing(mode, unpack(answer), d);
     const v = mode === 'fill' ? fitView(boundsOf([a, d]), px, 0.08) : fitView(boundsOf([a, d]), px, 0.08);
-    ctx.save();
-    ctx.globalAlpha = 0.55;
-    inkOn(ctx, a, v, 1, 1);
-    ctx.restore();
-    d.forEach((r, i) => pencil(ctx, r, v, { close: true, width: Math.max(1.4, px / 90), seed: i + 3 }));
+    inkOn(ctx, a, v, 1, Math.max(1, px / 120));
+    d.forEach((r, i) => pencil(ctx, r, v, { close: true, width: Math.max(1.4, px / 80), seed: i + 3 }));
   }, [px, mode, answer, drawing]);
   return <canvas ref={ref} className="mini" aria-hidden="true" />;
 };
@@ -94,11 +109,7 @@ export const MiniComposite = ({ px, mode, answer, drawings }: { px: number; mode
     paper(ctx, px, false);
     const cmp = comparable(mode, unpack(answer), drawings.map(unpack));
     const v = fitView(boundsOf([cmp.answer]), px, 0.16);
-    composite(ctx, cmp.drawings, v, px, { res: 64, lines: false, consensus: cmp.drawings.length >= 3 });
-    ctx.save();
-    ctx.globalAlpha = 0.5;
-    inkOn(ctx, cmp.answer, v, 1, 0.8);
-    ctx.restore();
+    composite(ctx, cmp.drawings, v, px, { res: 64, consensus: false });
   }, [px, mode, answer, drawings]);
   return <canvas ref={ref} className="mini" aria-hidden="true" />;
 };
@@ -132,62 +143,46 @@ export const CrowdPanel = ({ init, px, onClose, onGallery, onShare }: { init: In
     const ctx = setupCanvas(cv, size);
     const v: View = frameFor(init.mode, prepared.answer, size);
     paper(ctx, size, init.mode !== 'fill');
-    if (prepared.nb.length) {
-      ctx.save();
-      ctx.globalAlpha = 0.75;
-      drawNeighbours(ctx, prepared.nb, sheetView(size), init.neighbours.map((n) => n.n), size);
-      ctx.restore();
-    }
+    if (prepared.nb.length) drawNeighbours(ctx, prepared.nb, sheetView(size), init.neighbours.map((n) => n.n), size);
     if (layers.wash) composite(ctx, prepared.drawings, v, size);
-    if (layers.truth) {
-      ctx.save();
-      ctx.globalAlpha = 0.8;
-      inkOn(ctx, prepared.answer, v, 1, 1.3);
-      ctx.restore();
-    }
-    if (layers.mine && prepared.mine) prepared.mine.forEach((r, i) => pencil(ctx, r, v, { close: true, width: 2, seed: i + 1 }));
+    if (layers.truth) inkOn(ctx, prepared.answer, v, 1, 1.6);
+    if (layers.mine && prepared.mine) prepared.mine.forEach((r, i) => pencil(ctx, r, v, { close: true, width: 2.2, dash: [7, 5], seed: i + 1 }));
   }, [prepared, layers, size, init.mode]);
 
   const toggle = (k: keyof Layers) => setLayers((l) => ({ ...l, [k]: !l[k] }));
 
   return (
-    <Panel title={<>Reddit's <em>{init.name}</em></>} onClose={onClose}>
-      {err && <p className="muted">{err}</p>}
-      {!data && !err && <p className="muted italic">Mixing the watercolours…</p>}
+    <Panel title={<>Reddit’s {init.name}</>} onClose={onClose}>
+      {err && <p className="muted">Couldn’t load the crowd map. {err}</p>}
+      {!data && !err && <p className="muted">Gathering today’s drawings…</p>}
       {data && (
         <>
-          <p className="muted small center-text">
-            {data.players === 0
-              ? 'Nobody has drawn it yet.'
-              : data.players < 3
-                ? `Only ${data.players} drawing${data.players === 1 ? '' : 's'} so far. The wash fills in as Reddit plays; check back tonight.`
-                : `Every blue wash is one player's drawing (${data.sampled}${data.sampled < data.players ? ` of ${data.players}` : ''}). The dark line is where at least half of Reddit agrees.`}
-          </p>
+          <p className="lede">{crowdCaption(data.players, data.sampled)}</p>
           <div className="sheet crowd-sheet" style={{ width: size, height: size }}>
             <canvas ref={ref} className="sheet-layer" role="img" aria-label={`Composite of ${data.sampled} drawings of ${init.name}`} />
-            <div className="sheet-grain" aria-hidden="true" />
-            <Compass />
           </div>
           <div className="layer-toggles" role="group" aria-label="Layers">
-            <button aria-pressed={layers.wash} onClick={() => toggle('wash')}><i className="sw sw-wash" />Reddit</button>
+            <button aria-pressed={layers.wash} onClick={() => toggle('wash')}><i className="sw sw-wash" />Crowd</button>
             <button aria-pressed={layers.truth} onClick={() => toggle('truth')}><i className="sw sw-ink" />Real</button>
             {prepared?.mine && (
               <button aria-pressed={layers.mine} onClick={() => toggle('mine')}><i className="sw sw-pencil" />Yours</button>
             )}
           </div>
+          {data.players >= 2 && <p className="small muted">Ink line = at least half the drawings</p>}
           {data.avg !== null && (
-            <p className="center-text small">
-              Reddit's average: <b>{pct(data.avg)}</b> from {data.players} mapmaker{data.players === 1 ? '' : 's'}
+            <p className="small">
+              Reddit’s average: <b>{pct(data.avg)}</b> from {data.players} mapmaker{data.players === 1 ? '' : 's'}
             </p>
           )}
+          <button className="btn primary wide" onClick={onGallery}>
+            <span>Gallery and Hall of Shame</span>
+            <Arrow />
+          </button>
           {data.players < 10 && onShare && (
-            <button className="btn ghost-btn wide" onClick={onShare}>
+            <button className="btn outline wide" onClick={onShare}>
               Thin crowd. Challenge a friend to add a drawing
             </button>
           )}
-          <button className="btn primary wide" onClick={onGallery}>
-            Gallery &amp; Hall of Shame →
-          </button>
         </>
       )}
     </Panel>
@@ -234,7 +229,7 @@ export const GalleryPanel = ({ init, onClose, onToast }: { init: InitResponse; o
   const section = (title: string, note: string, cards: GalleryCard[]) =>
     cards.length > 0 && (
       <section className="gallery-section">
-        <h3 className="section-title">{title}</h3>
+        <h3 className="display-sm">{title}</h3>
         <p className="muted small">{note}</p>
         <div className="gallery-grid">
           {cards.map((c) => (
@@ -245,23 +240,25 @@ export const GalleryPanel = ({ init, onClose, onToast }: { init: InitResponse; o
                 <span className="g-score">{pct(c.score)}</span>
               </div>
               <div className="g-actions">
-                <button aria-pressed={c.voted.includes('aim')} disabled={c.mine} onClick={() => reactTo(c, 'aim')} aria-label="Accurate">
-                  🎯 {c.aim || ''}
+                <button aria-pressed={c.voted.includes('aim')} disabled={c.mine} onClick={() => reactTo(c, 'aim')}>
+                  Spot on{c.aim ? ` ${c.aim}` : ''}
                 </button>
-                <button aria-pressed={c.voted.includes('lol')} disabled={c.mine} onClick={() => reactTo(c, 'lol')} aria-label="Funny">
-                  😂 {c.lol || ''}
+                <button aria-pressed={c.voted.includes('lol')} disabled={c.mine} onClick={() => reactTo(c, 'lol')}>
+                  Funny{c.lol ? ` ${c.lol}` : ''}
                 </button>
-                {!c.mine && (
-                  <button className="g-flag" onClick={() => reportIt(c)} aria-label="Report drawing" title="Report">
-                    ⚑
-                  </button>
-                )}
-                {init.isMod && !c.mine && (
-                  <button className="g-flag" onClick={() => removeIt(c)} title="Remove (moderator)">
-                    Remove
-                  </button>
-                )}
               </div>
+              {!c.mine && (
+                <div className="g-mod">
+                  <button className="g-flag" onClick={() => reportIt(c)} aria-label="Report drawing">
+                    Report
+                  </button>
+                  {init.isMod && (
+                    <button className="g-flag" onClick={() => removeIt(c)} aria-label="Remove drawing (moderator)">
+                      Remove
+                    </button>
+                  )}
+                </div>
+              )}
             </article>
           ))}
         </div>
@@ -269,16 +266,16 @@ export const GalleryPanel = ({ init, onClose, onToast }: { init: InitResponse; o
     );
 
   return (
-    <Panel title={<>The <em>{init.name}</em> gallery</>} onClose={onClose} back="Reddit's map">
+    <Panel title={<>The {init.name} gallery</>} onClose={onClose} back="Crowd map">
       {err && <p className="muted">{err}</p>}
-      {!data && !err && <p className="muted italic">Pinning drawings to the wall…</p>}
+      {!data && !err && <p className="muted">Pinning drawings to the wall…</p>}
       {data && (
         <>
           {section('Sharpest pencils', 'The closest drawings today.', data.top)}
-          {section('Hall of Shame', 'Low scores, ranked by 😂. Vote for the funniest.', data.shame)}
+          {section('Hall of Shame', 'Low scores, ranked by Funny votes.', data.shame)}
           {section('Fresh ink', 'The latest drawings.', data.fresh)}
           {!data.top.length && !data.fresh.length && !data.shame.length && (
-            <p className="muted center-text">No drawings yet. Yours will be the first on the wall.</p>
+            <p className="muted">No drawings yet. Be the first mapmaker.</p>
           )}
         </>
       )}
@@ -287,6 +284,68 @@ export const GalleryPanel = ({ init, onClose, onToast }: { init: InitResponse; o
 };
 
 // ---------- personal atlas ----------
+
+/** One day's plate: your drawing as a cut-paper piece in that day's accent, over the real outline. */
+const PlatePiece = ({ e, px }: { e: AtlasEntry; px: number }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv || !e.answer) return;
+    const ctx = setupCanvas(cv, px);
+    ctx.fillStyle = C.paper;
+    ctx.fillRect(0, 0, px, px);
+    const d = unpack(e.drawing);
+    const a = answerOnDrawing(e.mode ?? 'fill', unpack(e.answer), d);
+    const v = fitView(boundsOf([a, d]), px, 0.12);
+    // soft shadow tinted by the sea, then the piece, then its thin cut edge
+    ctx.save();
+    ctx.shadowColor = 'rgba(23, 63, 64, 0.28)';
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 2;
+    tracePath(ctx, d, v);
+    ctx.fillStyle = accentFor(e.day).hex;
+    ctx.fill('evenodd');
+    ctx.restore();
+    ctx.save();
+    tracePath(ctx, d, v);
+    ctx.strokeStyle = 'rgba(23, 63, 64, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+    inkOn(ctx, a, v, 1, 1);
+  }, [e, px]);
+  return <canvas ref={ref} className="plate-canvas" aria-hidden="true" />;
+};
+
+const Plates = ({ entries, today }: { entries: AtlasEntry[]; today: string }) => {
+  const byDay = new Map(entries.map((e) => [e.day, e]));
+  const days: string[] = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = addDays(today, -i);
+    if (plateNumber(d) >= 1) days.push(d);
+  }
+  return (
+    <div className="plates" role="list" aria-label="Your plates, one per day">
+      {days.map((d) => {
+        const e = byDay.get(d);
+        return e ? (
+          <div key={d} className="plate" role="listitem">
+            <PlatePiece e={e} px={92} />
+            <span className="plate-no">No. {plateNumber(d)}</span>
+            <span className="plate-name">{e.name}</span>
+            <b className="plate-score">{pct(e.score)}</b>
+          </div>
+        ) : (
+          <div key={d} className="plate empty" role="listitem">
+            <div className="plate-slot" />
+            <span className="plate-no">No. {plateNumber(d)}</span>
+            <span className="plate-name">{d === today ? 'Today' : 'Missed'}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 const mercY = (lat: number) => -(Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI;
 
@@ -304,7 +363,7 @@ const place = (e: AtlasEntry): Placed | null => {
   return { e, answer, drawing };
 };
 
-const tint = (score: number) => (score >= 80 ? C.gilt : score >= 50 ? C.ink : C.pencil);
+const tint = (score: number) => (score >= 80 ? C.wash : score >= 50 ? C.ink : C.pencil);
 
 export const AtlasPanel = ({ init, px, onClose }: { init: InitResponse; px: number; onClose: () => void }) => {
   const [data, setData] = useState<AtlasResponse | null>(null);
@@ -329,7 +388,7 @@ export const AtlasPanel = ({ init, px, onClose }: { init: InitResponse; px: numb
     cv.style.height = `${h}px`;
     const ctx = cv.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = C.paper;
+    ctx.fillStyle = C.water;
     ctx.fillRect(0, 0, w, h);
 
     // frame: all your places, at least ~70° wide so a single place sits on an open world
@@ -347,10 +406,10 @@ export const AtlasPanel = ({ init, px, onClose }: { init: InitResponse; px: numb
 
     // graticule
     ctx.save();
-    ctx.strokeStyle = C.inkSoft;
-    ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = C.border;
+    ctx.globalAlpha = 0.5;
     ctx.lineWidth = 0.6;
-    ctx.setLineDash([2, 4]);
+    ctx.setLineDash([1.5, 4]);
     for (let lon = -180; lon <= 180; lon += 15) {
       const X = lon * k + v.ox;
       if (X < 0 || X > w) continue;
@@ -359,7 +418,7 @@ export const AtlasPanel = ({ init, px, onClose }: { init: InitResponse; px: numb
     for (let lat = -75; lat <= 75; lat += 15) {
       const Y = mercY(lat) * k + v.oy;
       if (Y < 0 || Y > h) continue;
-      ctx.globalAlpha = lat === 0 ? 0.45 : 0.22;
+      ctx.globalAlpha = lat === 0 ? 0.9 : 0.5;
       ctx.beginPath(); ctx.moveTo(0, Y); ctx.lineTo(w, Y); ctx.stroke();
     }
     ctx.restore();
@@ -373,19 +432,17 @@ export const AtlasPanel = ({ init, px, onClose }: { init: InitResponse; px: numb
       const B = (s: Shape) => (boost === 1 ? s : mapShape(s, (x, y) => [ccx + (x - ccx) * boost, ccy + (y - ccy) * boost]));
       const a = B(p.answer), d = B(p.drawing);
       ctx.save();
-      ctx.globalAlpha = 0.35;
       tracePath(ctx, a, v);
-      ctx.fillStyle = C.paperDeep;
+      ctx.fillStyle = C.land;
       ctx.fill('evenodd');
-      ctx.globalAlpha = 0.5;
-      ctx.strokeStyle = C.inkSoft;
-      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = C.border;
+      ctx.lineWidth = 0.8;
       ctx.stroke();
       ctx.restore();
-      d.forEach((r, i) => pencil(ctx, r, v, { close: true, color: tint(p.e.score), width: sel?.day === p.e.day ? 3 : 1.8, seed: i + 5 }));
+      d.forEach((r, i) => pencil(ctx, r, v, { close: true, color: tint(p.e.score), width: sel?.day === p.e.day ? 3 : 2, seed: i + 5 }));
       const [lx, ly] = shapeCentroid(a);
       ctx.save();
-      ctx.font = `italic ${Math.max(10, Math.min(13, w / 36))}px "IM Fell English", serif`;
+      ctx.font = `600 ${Math.max(10, Math.min(13, w / 36))}px "DM Sans Variable", system-ui, sans-serif`;
       ctx.fillStyle = C.ink;
       ctx.textAlign = 'center';
       const [, , , by1] = boundsOf([a]);
@@ -397,25 +454,25 @@ export const AtlasPanel = ({ init, px, onClose }: { init: InitResponse; px: numb
 
   const me = data?.me;
   return (
-    <Panel title={<>Your <em>doodle atlas</em></>} onClose={onClose}>
+    <Panel title={<>Your atlas</>} onClose={onClose}>
       {!init.username ? (
-        <p className="muted center-text">
-          <button className="link" onClick={() => showLoginPrompt()}>Log in</button> to keep a map of everything you've drawn.
+        <p className="lede">
+          <button className="link" onClick={() => showLoginPrompt()}>Sign in to save to your atlas</button>, a world map of everything you’ve drawn.
         </p>
       ) : (
         <>
-          <p className="muted small center-text">
+          <p className="lede">
             {placed.length <= 1
               ? 'The world, as only you have drawn it. Your map grows by one place a day.'
               : `You've drawn ${placed.length} places${me ? ` · average ${pct(me.avg)} · ${me.streak}-day streak` : ''}.`}
           </p>
+          <Plates entries={data?.entries ?? []} today={init.day} />
+          <h3 className="display-sm atlas-sub">Your world</h3>
           <div className="atlas" style={{ width: w, height: h }}>
             <canvas ref={ref} role="img" aria-label={`Your map of ${placed.length} drawn places`} />
-            <div className="sheet-grain" aria-hidden="true" />
-            <Compass size={34} />
           </div>
           <div className="atlas-key small">
-            <span><i className="sw" style={{ background: C.gilt }} />80%+</span>
+            <span><i className="sw" style={{ background: C.wash }} />80%+</span>
             <span><i className="sw" style={{ background: C.ink }} />50–79%</span>
             <span><i className="sw" style={{ background: C.pencil }} />under 50%</span>
           </div>
@@ -461,7 +518,7 @@ export const CommentSheet = ({ init, onClose, onDone, onToast }: { init: InitRes
   return (
     <div className="modal-back" role="dialog" aria-modal="true" aria-label="Comment my score">
       <div className="modal">
-        <h3 className="section-title">Comment my score</h3>
+        <h3 className="display-sm">Comment my score</h3>
         <p className="small muted">
           Posted as you, u/{init.username}.{' '}
           {trimmed ? 'With a message, it goes in the main thread.' : 'Score-only comments go under the pinned “Show us your…” comment.'}
@@ -478,8 +535,8 @@ export const CommentSheet = ({ init, onClose, onDone, onToast }: { init: InitRes
           {trimmed && <p>{trimmed}</p>}
           <p>{line ? line.replace(/\*\*/g, '') : '…'}</p>
         </div>
-        <div className="secondary-row">
-          <button className="btn ghost-btn" onClick={onClose}>
+        <div className="btn-row">
+          <button className="btn outline" onClick={onClose}>
             Cancel
           </button>
           <button className="btn primary grow" onClick={post} disabled={busy || !line}>

@@ -1,4 +1,4 @@
-// Canvas drawing for Doodle Atlas: pencil, ink, hatching, watercolour.
+// Canvas drawing for Doodle Atlas (Cut-Paper Coast): matte printed map, rust pencil, banded crowd density.
 import {
   alignTo,
   bounds,
@@ -12,17 +12,27 @@ import {
 } from '../shared/geo';
 import type { Mode } from '../shared/catalog.gen';
 
+// Palette: explore/astra-round3/NOTES.md "Cut-Paper Coast v2".
 export const C = {
-  paper: '#F2E7CF',
-  paperDeep: '#E5D3AC',
-  land: '#E2CC9C',
-  ink: '#3B2A1E',
-  inkSoft: '#7A5C3E',
-  pencil: '#C2402A',
-  wash: '#2C4F7C',
-  verdigris: '#3E7A5A',
-  gilt: '#B8862B',
+  paper: '#FFF2DA', // stock
+  paperDeep: '#EADBAB', // neighbour paper
+  land: '#EADBAB',
+  water: '#CDE7DF',
+  border: '#889A83', // thin boundary
+  label: '#4C6553', // neighbour names (border hue, darkened for AA on land)
+  ink: '#173F40', // petrol: real outline, type, primary
+  inkSoft: '#4C6553',
+  pencil: '#AB422D',
+  wash: '#316B78',
+  verdigris: '#6D9C80', // overlap
+  gilt: '#316B78',
+  edge: '#1B3E43', // consensus edge
 };
+
+/** Crowd density bands, light to dark (more players agree). */
+export const DENSITY = ['#B7D6C5', '#82B5AC', '#518E91', '#316B78', '#184F64'];
+const hex = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)] as const;
+const DENSITY_RGB = DENSITY.map(hex);
 
 export type View = { k: number; ox: number; oy: number }; // sheet -> px
 
@@ -34,6 +44,23 @@ export const fitView = (b: Bounds, px: number, pad = 0.1): View => {
   const k = (px * (1 - 2 * pad)) / Math.max(w, h, 1);
   return { k, ox: px / 2 - ((b[0] + b[2]) / 2) * k, oy: px / 2 - ((b[1] + b[3]) / 2) * k };
 };
+
+/** Fit bounds into a w×h rectangle with padding (wide crowd prints). */
+export const fitRect = (b: Bounds, w: number, h: number, pad = 0.1): View => {
+  const bw = b[2] - b[0], bh = b[3] - b[1];
+  const k = Math.min((w * (1 - 2 * pad)) / Math.max(bw, 1), (h * (1 - 2 * pad)) / Math.max(bh, 1));
+  return { k, ox: w / 2 - ((b[0] + b[2]) / 2) * k, oy: h / 2 - ((b[1] + b[3]) / 2) * k };
+};
+
+/** SVG path data for a shape in sheet coordinates. */
+export const pathData = (s: Shape, close = true): string =>
+  s
+    .map((r) => {
+      let d = '';
+      for (let i = 0; i < r.length; i += 2) d += `${i ? 'L' : 'M'}${r[i]!.toFixed(1)} ${r[i + 1]!.toFixed(1)}`;
+      return close ? `${d}Z` : d;
+    })
+    .join('');
 
 export const setupCanvas = (cv: HTMLCanvasElement, cssW: number, cssH = cssW) => {
   const dpr = Math.min(2.5, window.devicePixelRatio || 1);
@@ -58,75 +85,60 @@ export const tracePath = (ctx: CanvasRenderingContext2D, s: Shape, v: View, clos
   }
 };
 
-/** Deterministic jitter so redraws don't shimmer. */
-const rand = (seed: number) => {
-  let a = seed | 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), a | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-};
-
-/** A red-pencil line: three jittered translucent passes, thinner where the hand moved fast. */
+/** The player's line: one clean rust stroke, slightly thinner where the hand moved fast. */
 export const pencil = (
   ctx: CanvasRenderingContext2D,
   pts: number[],
   v: View,
-  opts: { close?: boolean; width?: number; color?: string; seed?: number } = {}
+  opts: { close?: boolean; width?: number; color?: string; seed?: number; dash?: number[] } = {}
 ) => {
   const n = pts.length / 2;
   if (n < 2) return;
-  const base = opts.width ?? 2.4;
-  const r = rand(opts.seed ?? 7);
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.strokeStyle = opts.color ?? C.pencil;
-  const total = opts.close ? n + 1 : n;
-  for (let pass = 0; pass < 3; pass++) {
-    ctx.globalAlpha = pass === 0 ? 0.85 : 0.35;
-    const jx = (r() - 0.5) * 0.9, jy = (r() - 0.5) * 0.9;
-    for (let i = 1; i < total; i++) {
-      const a = (i - 1) % n, b = i % n;
-      const x0 = pts[a * 2]! * v.k + v.ox + jx, y0 = pts[a * 2 + 1]! * v.k + v.oy + jy;
-      const x1 = pts[b * 2]! * v.k + v.ox + jx, y1 = pts[b * 2 + 1]! * v.k + v.oy + jy;
-      const seg = Math.hypot(x1 - x0, y1 - y0);
-      const speedThin = Math.max(0.55, 1 - seg / 40);
-      ctx.lineWidth = base * speedThin * (pass === 0 ? 1 : 0.6) * (0.9 + r() * 0.2);
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
-    }
+  ctx.lineWidth = opts.width ?? 2.6;
+  if (opts.dash) ctx.setLineDash(opts.dash);
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = pts[i * 2]! * v.k + v.ox, y = pts[i * 2 + 1]! * v.k + v.oy;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
   }
+  if (opts.close) ctx.closePath();
+  ctx.stroke();
   ctx.restore();
 };
 
-/** Paper: flat colour + faint graticule; the grain comes from CSS over the canvas. */
-export const paper = (ctx: CanvasRenderingContext2D, px: number, grid = true) => {
-  ctx.fillStyle = C.paper;
-  ctx.fillRect(0, 0, px, px);
+/** The printed ground: sea in fill-the-gap mode, plain stock with a faint grid on a blank page. */
+export const paper = (ctx: CanvasRenderingContext2D, w: number, grid = true, h = w) => {
+  ctx.fillStyle = grid ? C.paper : C.water;
+  ctx.fillRect(0, 0, w, h);
   if (!grid) return;
   ctx.save();
-  ctx.strokeStyle = C.inkSoft;
-  ctx.globalAlpha = 0.13;
+  ctx.strokeStyle = C.border;
+  ctx.globalAlpha = 0.28;
   ctx.lineWidth = 0.6;
-  ctx.setLineDash([2, 4]);
+  ctx.setLineDash([1.5, 4]);
   for (let i = 1; i < 8; i++) {
-    const p = (i / 8) * px;
+    const p = (i / 8) * w;
     ctx.beginPath();
     ctx.moveTo(p, 0);
-    ctx.lineTo(p, px);
+    ctx.lineTo(p, h);
+    ctx.stroke();
+  }
+  for (let i = 1; i < 8; i++) {
+    const p = (i / 8) * h;
+    ctx.beginPath();
     ctx.moveTo(0, p);
-    ctx.lineTo(px, p);
+    ctx.lineTo(w, p);
     ctx.stroke();
   }
   ctx.restore();
 };
 
-/** Neighbouring land in sepia ink (fill-the-gap mode), labelled like an old atlas. */
+/** Neighbouring land as matte paper with thin boundaries (fill-the-gap mode), labelled in DM Sans. */
 export const neighbours = (ctx: CanvasRenderingContext2D, nb: Shape[], v: View, names?: string[], px?: number) => {
   ctx.save();
   for (const s of nb) {
@@ -134,23 +146,21 @@ export const neighbours = (ctx: CanvasRenderingContext2D, nb: Shape[], v: View, 
     ctx.fillStyle = C.land;
     ctx.fill('evenodd');
   }
-  // light hatching on land so it reads as "printed", not flat
-  ctx.globalAlpha = 0.9;
   ctx.lineWidth = 0.9;
-  ctx.strokeStyle = C.ink;
+  ctx.strokeStyle = C.border;
   ctx.lineJoin = 'round';
   for (const s of nb) {
     tracePath(ctx, s, v);
     ctx.stroke();
   }
   if (names && px) {
-    ctx.globalAlpha = 0.75;
-    ctx.fillStyle = C.ink;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.label;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const size = Math.max(9, Math.min(12, px / 40));
-    ctx.font = `italic ${size}px "IM Fell English", Georgia, serif`;
-    ctx.letterSpacing = '0.16em';
+    const size = Math.max(10, Math.min(14, px / 27));
+    ctx.font = `600 ${size}px "DM Sans Variable", "DM Sans", system-ui, sans-serif`;
+    ctx.letterSpacing = '0.01em';
     nb.forEach((s, i) => {
       const name = names[i];
       if (!name) return;
@@ -161,9 +171,9 @@ export const neighbours = (ctx: CanvasRenderingContext2D, nb: Shape[], v: View, 
       const spot = inland(best, [-v.ox / v.k, -v.oy / v.k, (px - v.ox) / v.k, (px - v.oy) / v.k]);
       if (!spot) return;
       const cx = spot[0] * v.k + v.ox, cy = spot[1] * v.k + v.oy, room = spot[2] * v.k;
-      const w = ctx.measureText(name.toUpperCase()).width + 6;
+      const w = ctx.measureText(name).width + 6;
       if (room < size * 0.75 || w / 2 > room * 1.45 || cx < w / 2 || cx > px - w / 2) return;
-      ctx.fillText(name.toUpperCase(), cx, cy);
+      ctx.fillText(name, cx, cy);
     });
   }
   ctx.restore();
@@ -218,7 +228,7 @@ const pathLength = (s: Shape, v: View) => {
   return len;
 };
 
-/** Sepia ink outline drawn on progressively (0..1). */
+/** Petrol ink outline drawn on progressively (0..1). */
 export const inkOn = (ctx: CanvasRenderingContext2D, s: Shape, v: View, t: number, width = 2) => {
   if (t <= 0) return;
   const len = pathLength(s, v);
@@ -253,7 +263,7 @@ const hatch = (ctx: CanvasRenderingContext2D) => {
   return hatchCache;
 };
 
-/** Overlap in verdigris, missed answer in red hatching, extra drawing in a pale red wash. */
+/** Overlap in green, missed answer in rust hatching, extra drawing in a faint rust wash. */
 export const overlap = (
   ctx: CanvasRenderingContext2D,
   drawing: Shape,
@@ -301,11 +311,11 @@ export const overlap = (
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 0.32 * t;
+  ctx.globalAlpha = 0.9 * t;
   ctx.drawImage(both, 0, 0);
-  ctx.globalAlpha = 0.75 * t;
+  ctx.globalAlpha = 0.8 * t;
   ctx.drawImage(missed, 0, 0);
-  ctx.globalAlpha = 0.12 * t;
+  ctx.globalAlpha = 0.1 * t;
   ctx.drawImage(extra, 0, 0);
   ctx.restore();
 };
@@ -346,73 +356,85 @@ const contour = (grid: Float32Array, w: number, h: number, level: number): numbe
   return segs;
 };
 
-/** Watercolour crowd composite + inked consensus outline (where ≥ half of Reddit agrees). */
+/**
+ * Crowd density print: every drawing adds one membership value per cell; the share of drawings
+ * covering a cell picks one of five bands (darker = more agreement). The ink line is the edge of
+ * cells covered by at least half the drawings, drawn only when there are 2+ drawings.
+ */
 export const composite = (
   ctx: CanvasRenderingContext2D,
   drawings: Shape[],
   v: View,
-  px: number,
-  opts: { res?: number; consensus?: boolean; lines?: boolean } = {}
+  w: number,
+  opts: { res?: number; consensus?: boolean; lines?: boolean; h?: number } = {}
 ) => {
   const n = drawings.length;
   if (!n) return;
-  const res = opts.res ?? 120;
-  // grid over the visible square, in sheet coords
-  const box: Bounds = [-v.ox / v.k, -v.oy / v.k, (px - v.ox) / v.k, (px - v.oy) / v.k];
-  const dens = new Float32Array(res * res);
+  const h = opts.h ?? w;
+  const rx = opts.res ?? 140;
+  const ry = Math.max(8, Math.round((rx * h) / w));
+  const box: Bounds = [-v.ox / v.k, -v.oy / v.k, (w - v.ox) / v.k, (h - v.oy) / v.k];
+  const raw = new Float32Array(rx * ry);
   for (const d of drawings) {
-    const g = rasterise(d, box, res, res);
-    for (let i = 0; i < g.length; i++) dens[i]! += g[i]!;
+    const g = rasterise(d, box, rx, ry);
+    for (let i = 0; i < g.length; i++) raw[i]! += g[i]!;
   }
-  for (let i = 0; i < dens.length; i++) dens[i]! /= n;
+  // normalise + one soft 3×3 pass so band edges follow the crowd, not the raster grid
+  const dens = new Float32Array(rx * ry);
+  for (let y = 0; y < ry; y++) for (let x = 0; x < rx; x++) {
+    let sum = 0, cnt = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const X = x + dx, Y = y + dy;
+      if (X < 0 || Y < 0 || X >= rx || Y >= ry) continue;
+      const wgt = dx === 0 && dy === 0 ? 4 : dx === 0 || dy === 0 ? 2 : 1;
+      sum += raw[Y * rx + X]! * wgt;
+      cnt += wgt;
+    }
+    dens[y * rx + x] = sum / cnt / n;
+  }
 
+  // paint bands at device resolution with bilinear sampling (smooth contours, flat matte fills)
+  const dpr = ctx.getTransform().a || 1;
+  const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
   const img = document.createElement('canvas');
-  img.width = img.height = res;
+  img.width = W;
+  img.height = H;
   const g = img.getContext('2d')!;
-  const data = g.createImageData(res, res);
-  const [r, gg, b] = [0x2c, 0x4f, 0x7c];
-  for (let i = 0; i < dens.length; i++) {
-    const val = dens[i]!;
-    if (!val) continue;
-    data.data[i * 4] = r;
-    data.data[i * 4 + 1] = gg;
-    data.data[i * 4 + 2] = b;
-    data.data[i * 4 + 3] = Math.round(255 * Math.min(0.88, 0.12 + Math.pow(val, 0.75) * 0.8));
+  const data = g.createImageData(W, H);
+  const at = (x: number, y: number) => dens[Math.max(0, Math.min(ry - 1, y)) * rx + Math.max(0, Math.min(rx - 1, x))]!;
+  for (let Y = 0; Y < H; Y++) {
+    const gy = ((Y + 0.5) / H) * ry - 0.5, y0 = Math.floor(gy), fy = gy - y0;
+    for (let X = 0; X < W; X++) {
+      const gx = ((X + 0.5) / W) * rx - 0.5, x0 = Math.floor(gx), fx = gx - x0;
+      const val =
+        at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy;
+      if (val < 0.06) continue;
+      const band = n === 1 ? (val >= 0.5 ? 4 : 1) : Math.min(4, Math.floor(val * 5));
+      const [r, gg, b] = DENSITY_RGB[band]!;
+      const o = (Y * W + X) * 4;
+      data.data[o] = r;
+      data.data[o + 1] = gg;
+      data.data[o + 2] = b;
+      data.data[o + 3] = 255;
+    }
   }
   g.putImageData(data, 0, 0);
-
   ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.filter = `blur(${Math.max(1, px / 220)}px)`;
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.drawImage(img, 0, 0, px, px);
-  ctx.filter = 'none';
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(img, 0, 0);
   ctx.restore();
 
-  if (opts.lines !== false && n > 1) {
+  if (opts.consensus !== false && n >= 2) {
+    const segs = contour(dens, rx, ry, 0.5);
+    const sx = w / rx, sy = h / ry;
     ctx.save();
-    ctx.strokeStyle = C.wash;
-    ctx.globalAlpha = Math.min(0.35, 5 / n);
-    ctx.lineWidth = 0.8;
-    ctx.lineJoin = 'round';
-    for (const d of drawings) {
-      tracePath(ctx, d, v);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  if (opts.consensus !== false && n >= 3) {
-    const segs = contour(dens, res, res, 0.5);
-    const s = px / res;
-    ctx.save();
-    ctx.strokeStyle = '#1B2F4D';
-    ctx.lineWidth = Math.max(1.4, px / 260);
+    ctx.strokeStyle = C.edge;
+    ctx.lineWidth = Math.max(1.2, w / 300);
     ctx.lineCap = 'round';
     ctx.beginPath();
     for (const [x0, y0, x1, y1] of segs) {
-      ctx.moveTo((x0! + 0.5) * s, (y0! + 0.5) * s);
-      ctx.lineTo((x1! + 0.5) * s, (y1! + 0.5) * s);
+      ctx.moveTo((x0! + 0.5) * sx, (y0! + 0.5) * sy);
+      ctx.lineTo((x1! + 0.5) * sx, (y1! + 0.5) * sy);
     }
     ctx.stroke();
     ctx.restore();

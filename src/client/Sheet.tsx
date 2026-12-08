@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { MAX_RINGS, ringArea, SHEET, type Shape } from '../shared/geo';
-import { C, inkOn, neighbours as drawNeighbours, overlap, paper, pencil, setupCanvas, sheetView } from './render';
+import { bounds, MAX_RINGS, ringArea, SHEET, type Shape } from '../shared/geo';
+import { C, neighbours as drawNeighbours, paper, pathData, pencil, setupCanvas, sheetView } from './render';
 import { buzz, reducedMotion, sound } from './sound';
 import { clock } from './lib';
 
@@ -31,8 +31,7 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
   const live = useRef<number[] | null>(null);
   const smooth = useRef<[number, number] | null>(null);
   const lastPx = useRef<[number, number, number] | null>(null);
-  const raf = useRef(0);
-  const [revealT, setRevealT] = useState(instant ? 1 : 0);
+  const [lifting, setLifting] = useState(false);
   const instantRef = useRef(instant);
   const stageRef = useRef(onRevealStage);
   useEffect(() => {
@@ -46,7 +45,7 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
     const ctx = setupCanvas(cv, px);
     paper(ctx, px, nb.length === 0);
     if (nb.length) drawNeighbours(ctx, nb, sheetView(px), nbNames, px);
-    // repaint once the display font is ready so labels use IM Fell, not a fallback
+    // repaint once DM Sans is ready so the neighbour labels don't use a fallback
     let alive = true;
     void document.fonts?.ready.then(() => {
       if (!alive || !nb.length) return;
@@ -59,24 +58,19 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
     };
   }, [px, nb, nbNames]);
 
-  const paint = (t: number) => {
+  const paint = () => {
     const cv = top.current;
     if (!cv) return;
     const ctx = setupCanvas(cv, px);
     const v = sheetView(px);
     ctx.clearRect(0, 0, px, px);
-    if (reveal) {
-      // 0..0.45: ink the true outline on; 0.45..0.7 tint overlap; the line stays on top
-      overlap(ctx, reveal.drawing, reveal.answer, v, px, Math.max(0, Math.min(1, (t - 0.45) / 0.25)));
-      reveal.drawing.forEach((r, i) => pencil(ctx, r, v, { close: true, seed: i + 1 }));
-      inkOn(ctx, reveal.answer, v, Math.min(1, t / 0.45), Math.max(1.6, px / 210));
-      return;
-    }
-    strokes.forEach((r, i) => pencil(ctx, r, v, { close: true, seed: i + 1 }));
-    if (live.current && live.current.length >= 4) {
-      pencil(ctx, live.current, v, { seed: strokes.length + 1 });
-      // a faint dotted hint of how the line will close
-      const p = live.current;
+    if (reveal) return; // the reveal is the cut-paper SVG layer below
+    const w = Math.max(2.2, px / 140);
+    strokes.forEach((r, i) => pencil(ctx, r, v, { close: true, width: w, seed: i + 1 }));
+    const p = live.current;
+    if (p && p.length >= 4) {
+      pencil(ctx, p, v, { width: w });
+      // a faint dotted hint of how the line will close, and the pencil's endpoint
       ctx.save();
       ctx.setLineDash([2, 5]);
       ctx.strokeStyle = C.pencil;
@@ -87,36 +81,38 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
       ctx.lineTo(p[0]! * v.k, p[1]! * v.k);
       ctx.stroke();
       ctx.restore();
+      ctx.save();
+      ctx.fillStyle = C.pencil;
+      ctx.strokeStyle = C.paper;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(p[p.length - 2]! * v.k, p[p.length - 1]! * v.k, Math.max(3.5, w * 1.5), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
   };
 
   // repaint when strokes/size change
   useEffect(() => {
-    paint(reveal && (reducedMotion() || instantRef.current) ? 1 : revealT);
+    paint();
   });
 
-  // reveal timeline
+  // Reveal: the drawing lifts off the printed map as a cut-paper piece (≤1.1 s), the real outline
+  // inks in underneath, the piece settles onto it, then the result screen takes over.
   useEffect(() => {
     if (!reveal) return;
-    if (instantRef.current) return;
-    if (reducedMotion()) {
+    if (instantRef.current || reducedMotion()) {
       stageRef.current?.('stamp');
       return;
     }
-    const start = clock();
-    const dur = 2300;
-    let stage = 0;
-    const tick = () => {
-      const t = Math.min(1, (clock() - start) / dur);
-      setRevealT(t);
-      if (stage === 0 && t > 0.02) { stage = 1; stageRef.current?.('ink'); }
-      if (stage === 1 && t > 0.45) { stage = 2; stageRef.current?.('tint'); }
-      if (stage === 2 && t > 0.78) { stage = 3; stageRef.current?.('stamp'); }
-      if (t < 1) raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setLifting(true);
+    stageRef.current?.('ink');
+    const t = window.setTimeout(() => {
+      setLifting(false);
+      stageRef.current?.('stamp');
+    }, 1150);
+    return () => window.clearTimeout(t);
   }, [reveal]);
 
   const toSheet = (e: RPointerEvent<HTMLCanvasElement>): [number, number] => {
@@ -126,6 +122,7 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
 
   const down = (e: RPointerEvent<HTMLCanvasElement>) => {
     if (locked || reveal) return;
+    e.preventDefault();
     if (strokes.length >= MAX_RINGS) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     onFirstTouch();
@@ -134,7 +131,7 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
     live.current = [Math.round(p[0]), Math.round(p[1])];
     lastPx.current = [e.clientX, e.clientY, clock()];
     sound.scratchStart();
-    paint(0);
+    paint();
   };
 
   const move = (e: RPointerEvent<HTMLCanvasElement>) => {
@@ -158,7 +155,7 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
       sound.scratchSpeed(Math.hypot(e.clientX - x, e.clientY - y));
       lastPx.current = [e.clientX, e.clientY, clock()];
     }
-    paint(0);
+    paint();
   };
 
   const up = () => {
@@ -172,9 +169,11 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
       onStrokes([...strokes, pts]);
     } else {
       if (pts.length >= 8) onTooSmall();
-      paint(0);
+      paint();
     }
   };
+
+  const piece = lifting && reveal ? pieceGeometry(reveal, px) : null;
 
   return (
     <div className="sheet" style={{ width: px, height: px }}>
@@ -189,23 +188,35 @@ export const Sheet = ({ px, nb, nbNames, strokes, onStrokes, locked, ghost, onFi
         role="img"
         aria-label="Drawing sheet. Draw the outline with your finger or mouse."
       />
-      <div className="sheet-grain" aria-hidden="true" />
-      <Compass />
+      {piece && reveal && (
+        <>
+          <svg className="lift-real" viewBox={`0 0 ${SHEET} ${SHEET}`} width={px} height={px} aria-hidden="true">
+            <path d={pathData(reveal.answer)} pathLength={1} strokeWidth={2.4 / piece.k} />
+          </svg>
+          <svg
+            className="lift-piece"
+            viewBox={`0 0 ${SHEET} ${SHEET}`}
+            width={px}
+            height={px}
+            style={{ transformOrigin: `${piece.ox}px ${piece.oy}px` }}
+            aria-hidden="true"
+          >
+            <path className="piece-fill" d={piece.d} fillRule="evenodd" />
+            <path className="piece-light" d={piece.d} transform={`translate(${-1 / piece.k} ${-1 / piece.k})`} strokeWidth={1.2 / piece.k} />
+            <path className="piece-edge" d={piece.d} strokeWidth={1.5 / piece.k} />
+          </svg>
+        </>
+      )}
       {ghost && <Ghost scale={px / 400} />}
     </div>
   );
 };
 
-export const Compass = ({ size = 38 }: { size?: number }) => (
-  <svg className="compass" width={size} height={size} viewBox="-20 -20 40 40" aria-hidden="true">
-    <circle r="12.5" fill="none" stroke={C.inkSoft} strokeWidth="0.6" />
-    <circle r="10.5" fill="none" stroke={C.inkSoft} strokeWidth="0.3" strokeDasharray="0.8 1.2" />
-    <path d="M0,-15 L2.6,0 L0,2 L-2.6,0Z" fill={C.ink} />
-    <path d="M0,15 L2.6,0 L0,-2 L-2.6,0Z" fill="none" stroke={C.ink} strokeWidth="0.6" />
-    <path d="M-11,0 L0,1.6 L11,0 L0,-1.6Z" fill="none" stroke={C.inkSoft} strokeWidth="0.5" />
-    <text y="-15.8" textAnchor="middle" fontSize="6.5" fill={C.ink} fontFamily="IM Fell English, serif">N</text>
-  </svg>
-);
+const pieceGeometry = (r: RevealData, px: number) => {
+  const [x0, y0, x1, y1] = bounds(r.drawing);
+  const k = px / SHEET;
+  return { d: pathData(r.drawing), k, ox: ((x0 + x1) / 2) * k, oy: ((y0 + y1) / 2) * k };
+};
 
 const GHOST_PATH =
   'M120,150 C150,95 225,90 245,130 C262,165 300,160 292,205 C284,250 240,236 222,275 C204,312 150,300 140,262 C128,220 92,205 120,150 Z';
@@ -218,9 +229,9 @@ const Ghost = ({ scale }: { scale: number }) => (
     <div className="ghost-pencil" style={{ offsetPath: `path('${GHOST_PATH}')` }}>
       <svg width="34" height="34" viewBox="0 0 34 34">
         <g transform="rotate(-38 17 17)">
-          <rect x="14" y="2" width="6" height="22" rx="1" fill={C.gilt} stroke={C.ink} strokeWidth="0.8" />
-          <rect x="14" y="2" width="6" height="4" fill={C.inkSoft} />
-          <path d="M14,24 L17,31 L20,24Z" fill={C.paperDeep} stroke={C.ink} strokeWidth="0.8" />
+          <rect x="14" y="2" width="6" height="22" fill={C.pencil} stroke={C.ink} strokeWidth="0.8" />
+          <rect x="14" y="2" width="6" height="4" fill={C.ink} />
+          <path d="M14,24 L17,31 L20,24Z" fill={C.paper} stroke={C.ink} strokeWidth="0.8" />
           <path d="M16.2,29 L17,31 L17.8,29Z" fill={C.pencil} />
         </g>
       </svg>

@@ -18,6 +18,12 @@ export const addDays = (day: string, n: number): string => {
 export const plateNumber = (day: string): number =>
   Math.floor((Date.parse(`${day}T00:00:00Z`) - EPOCH_UTC) / DAY_MS) + 1;
 
+/** "08 DEC": the masthead date. */
+export const stampDay = (day: string): string => {
+  const d = new Date(`${day}T00:00:00Z`);
+  return `${String(d.getUTCDate()).padStart(2, '0')} ${d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase()}`;
+};
+
 export const prettyDay = (day: string): string =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
     weekday: 'short',
@@ -34,11 +40,48 @@ export const puzzleFor = (day: string): Puzzle => {
   return { day, number, id, mode, shape: SHAPES[id]! };
 };
 
-export const MODE_LABEL: Record<Mode, { title: string; blurb: string }> = {
-  fill: { title: 'Fill the gap', blurb: 'Neighbours are drawn. Draw it in place.' },
-  blank: { title: 'Blank page', blurb: 'Just the name. Shape counts, position doesn’t.' },
-  boss: { title: 'Sunday boss', blurb: 'A notorious outline. Blank page.' },
+export const MODE_LABEL: Record<Mode, { title: string; blurb: string; feed: string; instruction: string }> = {
+  fill: {
+    title: 'Fill the gap',
+    blurb: 'Neighbours are drawn. Draw it in place.',
+    feed: 'Fill the gap. Neighbours shown.',
+    instruction: 'Draw it in place, using the neighbours.',
+  },
+  blank: {
+    title: 'Blank page',
+    blurb: 'Just the name. Shape counts, position doesn’t.',
+    feed: 'Blank page. Only the shape counts.',
+    instruction: 'Draw the outline from memory.',
+  },
+  boss: {
+    title: 'Sunday boss',
+    blurb: 'A notorious outline. Blank page.',
+    feed: 'Sunday boss. A notorious outline.',
+    instruction: 'Draw the outline from memory.',
+  },
 };
 
 export const kindLabel = (s: ShapeInfo): string =>
   s.kind === 'state' ? 'a US state' : `a country in ${s.region}`;
+
+/**
+ * One fixed frame, new paper every day: each plate gets an accent colour from a 7-colour rotation,
+ * so consecutive posts in the feed read as different days. Keyed by plate number.
+ */
+export const ACCENTS = [
+  { name: 'apricot', hex: '#E07A45' },
+  { name: 'lagoon', hex: '#2C8584' },
+  { name: 'rust', hex: '#AB422D' },
+  { name: 'ochre', hex: '#C39028' },
+  { name: 'sage', hex: '#6D9C80' },
+  { name: 'harbour', hex: '#3E6E9E' },
+  { name: 'plum', hex: '#8A4E6B' },
+] as const;
+
+export const accentFor = (day: string) => ACCENTS[((plateNumber(day) % 7) + 7) % 7]!;
+
+/** The coast print is cropped (and mirrored on alternate days) differently per plate. */
+export const artFrameFor = (day: string) => {
+  const n = plateNumber(day);
+  return { mirror: n % 2 === 1, y: ['38%', '62%', '50%'][((n % 3) + 3) % 3]! };
+};

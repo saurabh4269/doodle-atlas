@@ -1,19 +1,20 @@
 import './index.css';
 
 import { context, requestExpandedMode } from '@devvit/web/client';
-import { StrictMode, useEffect, useState, type MouseEvent } from 'react';
+import { StrictMode, useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { CardResponse } from '../shared/api';
-import { isDayKey, kindLabel, MODE_LABEL, prettyDay, puzzleFor, todayKey } from '../shared/day';
+import { accentFor, artFrameFor, isDayKey, MODE_LABEL, puzzleFor, stampDay, todayKey } from '../shared/day';
+import art from './assets/cut-paper.webp';
 import { api, readChallenge } from './lib';
-import { MiniComposite } from './Panels';
-import { Compass } from './Sheet';
+import { Arrow, MiniComposite } from './Panels';
 
 const postDay = (): string => {
   const data = context?.postData as { day?: unknown } | undefined;
   return isDayKey(data?.day) ? data.day : todayKey();
 };
 
+// The inline feed card: no drawing and no scrolling here (scroll-trap guidance). One action opens the game.
 const Splash = () => {
   const p = puzzleFor(postDay());
   const [card, setCard] = useState<CardResponse | null>(null);
@@ -29,55 +30,68 @@ const Splash = () => {
 
   const play = (e: MouseEvent<HTMLButtonElement>) => requestExpandedMode(e.nativeEvent, 'game');
   const y = card?.yesterday;
+  const played = card?.myScore != null;
+  const archive = p.day !== todayKey();
+  const frame = artFrameFor(p.day);
 
   return (
-    <main className="card">
+    <main className="card" style={{ '--accent': accentFor(p.day).hex } as CSSProperties}>
       <header className="masthead">
         <span className="brand">Doodle Atlas</span>
-        <span className="plate">
-          No. {p.number} · {prettyDay(p.day)}
+        <span className="date">
+          <i className="tile" aria-hidden="true" />
+          No. {p.number} · {stampDay(p.day)}
+          {archive && ' · archive'}
         </span>
       </header>
 
-      <div className="card-body">
-        <div className="card-frame" aria-hidden="true">
-          <Compass size={34} />
-          <span className="frame-q">?</span>
+      <div className="card-main">
+        <div className="card-art">
+          <img
+            src={art}
+            alt=""
+            draggable={false}
+            style={{ objectPosition: `50% ${frame.y}`, transform: frame.mirror ? 'scaleX(-1)' : undefined }}
+          />
         </div>
         <div className="card-copy">
           <h1 className="display">
-            Draw <em>{p.shape.name}</em> from memory
+            Draw {p.shape.name}
+            <br />
+            from memory.
           </h1>
-          <p className="small muted">
-            {kindLabel(p.shape)} · <span className={`chip chip-${p.mode}`}>{MODE_LABEL[p.mode].title}</span>
-          </p>
-          {challenge && card?.myScore == null && (
-            <p className="small challenge">
+          <p className="card-mode">{MODE_LABEL[p.mode].feed}</p>
+          {challenge && !played ? (
+            <p className="card-challenge">
               <b>{challenge.from ? `u/${challenge.from}` : 'A friend'}</b> matched <b>{challenge.score}%</b>. Beat it?
             </p>
+          ) : (
+            card && (
+              <p className="card-meta">
+                {card.players === 0
+                  ? 'Nobody has drawn it yet.'
+                  : `${card.players} drew it${card.avg !== null ? ` · average ${Math.round(card.avg)}%` : ''}`}
+              </p>
+            )
           )}
-          <p className="small">
-            {!card
-              ? ' '
-              : card.players === 0
-                ? 'Nobody has drawn it yet. Be the first.'
-                : `${card.players} drew it${card.avg !== null ? ` · Reddit's average ${Math.round(card.avg)}%` : ''}`}
-          </p>
         </div>
       </div>
 
-      <button className="btn primary wide" onClick={play}>
-        {card?.myScore != null ? `You: ${Math.round(card.myScore)}% · See Reddit's ${p.shape.name} →` : 'Draw it →'}
-      </button>
-
-      {y && y.players > 0 && (
+      {/* Only when yesterday has real drawings; otherwise the slot doesn't exist. */}
+      {y && y.players > 0 && y.drawings.length > 0 && (
         <div className="card-yesterday">
-          <MiniComposite px={56} mode={y.mode} answer={y.answer} drawings={y.drawings} />
-          <p className="small muted">
-            Yesterday, {y.players} of you drew <em>{y.name}</em> like this.
-          </p>
+          <MiniComposite px={46} mode={y.mode} answer={y.answer} drawings={y.drawings} />
+          <div>
+            <span className="eyebrow-sm">Yesterday’s crowd drawing</span>
+            <span className="y-name">Reddit’s {y.name}</span>
+          </div>
         </div>
       )}
+
+      <button className="btn primary wide cta" onClick={play}>
+        <span>{played ? `You: ${Math.round(card!.myScore!)}% · See Reddit’s ${p.shape.name}` : `Draw ${p.shape.name}`}</span>
+        <Arrow />
+      </button>
     </main>
   );
 };

@@ -31,9 +31,9 @@ Each day there is one place, a country or a US state, with a weekly difficulty c
 - **Thu–Sat, Blank page:** just the name; only shape and orientation count.
 - **Sunday boss:** a notorious outline (Japan, Chile, Norway, Croatia…).
 
-You draw with a red pencil, lift to close the shape, add islands as extra strokes, and submit. The server scores the drawing and only then sends back the real outline. It inks itself over your line, the overlap tints green, the misses get hatched, and a rubber-stamp score lands with a verdict computed from where you went wrong ("Recognisable. You lost a chunk of the south.").
+You draw with a red pencil, lift to close the shape, add islands as extra strokes, and submit. The server scores the drawing and only then sends back the real outline. Your shape lifts off the page like a cut-paper piece while the real outline inks itself underneath; then the overlap shows green, the misses rust, with a score and a verdict computed from where you went wrong ("Recognisable. You lost a chunk of the south.").
 
-Then comes **Reddit's map**: every player's drawing painted as one watercolour wash, with an inked line where at least half of Reddit agrees. After that there is a **gallery** with usernames: the sharpest pencils, fresh ink, and a **Hall of Shame** ranked by 😂 votes. Your own **Doodle Atlas** is a world map made only of your doodles, each placed where the place really is, and it grows by one place a day alongside your streak.
+On the same screen comes **Reddit's Italy**: every player's drawing layered into one density print, with an inked line where at least half of Reddit agrees. After that there is a **gallery** with usernames: the sharpest pencils, fresh ink, and a **Hall of Shame** ranked by *Funny* votes. Your own **atlas** collects one cut-paper plate per day you played (missed days stay as empty slots), plus a world map made only of your doodles. Every day has its own plate number and accent colour, and the result teases tomorrow without naming it.
 
 You don't need an account to play. If you log in from the result screen, the drawing you just made (held on the server, so it can't be swapped) is saved to Reddit's map. **Challenge a friend** shares the post through Reddit's share sheet; your friend's feed card then reads "u/you matched 67%. Beat it?".
 
@@ -44,8 +44,8 @@ The feed card changes every day and teases yesterday's crowd map ("Yesterday, 52
 - **Devvit Web**: React client (inline feed card + expanded game view), Hono server, Redis, scheduler, triggers, menu actions and forms.
 - **Geometry pipeline (build time):** Natural Earth 1:50m (public domain) via world-atlas / us-atlas → Web Mercator projection → per-shape framing → Douglas–Peucker simplification → antimeridian unwrapping → neighbour clipping and enclave removal → a compact server-only JSON. The client never receives an outline before submitting.
 - **Scoring:** both shapes are rasterised at 128×128 and compared by intersection over union, after normalising centroid and area in the blank-page modes. Only the first submission counts (a race-safe `hSetNX`); the rest is practice.
-- **Crowd composite:** a client-side density field over up to 400 drawings, painted as watercolour, with a marching-squares consensus contour.
-- **Craft:** a hand-built "surveyor's notebook" identity: IM Fell English and Alegreya Sans (self-hosted), CSS/SVG paper grain, compass rose, scale bar computed from real geometry, a graphite-texture pencil, a ghost-pencil first-run demo, optional synthesised sound (off by default), haptics, and reduced-motion support.
+- **Crowd composite:** a client-side density field over up to 400 drawings, painted in five petrol-blue bands, with a marching-squares consensus contour.
+- **Craft:** a hand-built "Cut-Paper Coast" identity: Fraunces and DM Sans (self-hosted), flat paper stock with square corners, a CSS/SVG cut-paper lift reveal, a 7-colour daily accent rotation, a ghost-pencil first-run demo, optional synthesised sound (off by default), reduced-motion support and mobile-native touch handling. One theme illustration on the feed card was generated with an image model; the rest of the UI is hand-built.
 
 ## Challenges we ran into
 
@@ -56,7 +56,7 @@ The feed card changes every day and teases yesterday's crowd map ("Yesterday, 52
 
 ## Accomplishments that we're proud of
 
-The two-second reveal and the first time you see "Reddit's Italy" bloom in watercolour over your own wobbly line.
+The two-second reveal and the first time you see "Reddit's Italy" appear under your own wobbly line.
 
 ## What we learned
 
@@ -72,4 +72,4 @@ Devvit Web, React, TypeScript, Hono, Redis, Vite, Natural Earth, world-atlas, us
 
 ## AI assistance
 
-Built with an AI coding assistant (Claude, by Anthropic) under the team's direction. See the README for the full disclosure. No AI runs in the app, and no AI-generated images are used.
+Built with an AI coding assistant (Claude, by Anthropic) under the team's direction. See the README for the full disclosure. No AI runs in the app. The one theme illustration (the feed card's cut-paper coast scene) was generated with an image model; the UI is hand-built.
