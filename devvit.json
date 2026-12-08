@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "mental-map",
+  "name": "doodle-atlas",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -28,14 +28,14 @@
   "menu": {
     "items": [
       {
-        "label": "Post today's Mental Map",
-        "description": "Create today's Mental Map post",
+        "label": "Post today's Doodle Atlas",
+        "description": "Create today's Doodle Atlas post",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
       },
       {
-        "label": "Post a past Mental Map day",
+        "label": "Post a past Doodle Atlas day",
         "description": "Archive or backfill a plate",
         "location": "subreddit",
         "forUserType": "moderator",
