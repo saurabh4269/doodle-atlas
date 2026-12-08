@@ -10,7 +10,7 @@ Doodle Atlas
 
 ## Tagline
 
-Draw the world from memory. Reddit is watching.
+Draw Italy from memory. Reddit is watching.
 
 ## Links
 

@@ -1,13 +1,13 @@
 # Doodle Atlas
 
-**Draw today's place from memory. Then see what Reddit, all together, thinks it looks like.**
+**Draw Italy from memory. Reddit is watching.**
 
 A daily Devvit game for Reddit's Game of the Day hackathon. Each day there is one place (a country or a US state) to draw from memory. You get one try that counts, then the reveal: your shape lifts off the page like a cut-paper piece and the real outline inks itself underneath. Then comes the part only Reddit can give you: **everyone's drawings stacked as translucent layers**, darker where more people drew, with an inked line where at least half agree. That is "Reddit's Italy", and you can **watch Reddit draw it**: every stored drawing redrawn at once, at the speed each pencil really moved. Each day you play earns that day's collectible country card for your atlas.
 
 - App: `doodle-atlas`
 - App listing: https://developers.reddit.com/apps/doodle-atlas
 - Subreddit (public demo): https://www.reddit.com/r/DoodleAtlas/
-- Demo post (today, #2 Italy, pinned): https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/
+- Demo post (#2 Italy, pinned): https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/
 - Earlier day (#1 France): https://www.reddit.com/r/DoodleAtlas/comments/1yg0s83/
 - Source code: https://github.com/saurabh4269/doodle-atlas
 - Development subreddit: https://www.reddit.com/r/doodle_atlas_dev/

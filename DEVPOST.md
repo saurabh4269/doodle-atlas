@@ -1,6 +1,6 @@
 # Doodle Atlas
 
-**Tagline:** Draw the world from memory. Reddit is watching.
+**Tagline:** Draw Italy from memory. Reddit is watching.
 
 ## Links
 
