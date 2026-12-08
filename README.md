@@ -6,7 +6,13 @@ A daily Devvit game for Reddit's Game of the Day hackathon. Each day there is on
 
 - App: `doodle-atlas` (internal code name and folder: *mental-map*)
 - App listing: https://developers.reddit.com/apps/doodle-atlas
-- Subreddit / demo post: see `DEVPOST.md`
+- Subreddit: https://www.reddit.com/r/doodle_atlas_dev/
+- Demo post (today, #2 Italy): https://www.reddit.com/r/doodle_atlas_dev/comments/1yfn14l/
+- Earlier day (#1 France): https://www.reddit.com/r/doodle_atlas_dev/comments/1yfnxd2/
+
+![Feed card on Reddit](media/1-feed-card-desktop.png)
+
+More real screenshots from Reddit are in `media/`: the reveal, Reddit's Italy, the personal atlas, the comment consent sheet, and phone width (390 px).
 
 ## How to play
 

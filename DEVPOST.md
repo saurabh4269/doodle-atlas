@@ -5,9 +5,20 @@
 ## Links
 
 - App listing: https://developers.reddit.com/apps/doodle-atlas
-- Subreddit: _TBD (r/doodle_atlas_dev)_
-- Demo post (today): _TBD_
-- Earlier day (archive): _TBD_
+- Subreddit: https://www.reddit.com/r/doodle_atlas_dev/
+- Demo post (Doodle Atlas #2, Italy, Tue 8 Dec): https://www.reddit.com/r/doodle_atlas_dev/comments/1yfn14l/
+- Earlier day (Doodle Atlas #1, France, Mon 7 Dec): https://www.reddit.com/r/doodle_atlas_dev/comments/1yfnxd2/
+- New posts appear daily at 00:01 UTC (scheduler), so the newest post in the subreddit is always today's place.
+
+## Screenshots (real Reddit, Safari)
+
+All taken on the live app in r/doodle_atlas_dev. The crowd numbers are small because these are the first real plays; the app says so on screen.
+
+| | |
+|---|---|
+| ![Feed card](media/1-feed-card-desktop.png) | ![Reveal](media/2-reveal-france-desktop.png) |
+| ![Reddit's Italy](media/3-reddits-italy-crowd.png) | ![Personal atlas](media/4-personal-atlas.png) |
+| ![Comment consent](media/5-comment-consent.png) | ![Phone reveal](media/7-reveal-phone.png) |
 
 ## Inspiration
 
