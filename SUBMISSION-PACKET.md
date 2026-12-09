@@ -20,7 +20,7 @@ Draw Italy from memory. Reddit is watching.
 | Subreddit | https://www.reddit.com/r/DoodleAtlas/ |
 | Demo post (pinned, No. 2 Italy) | https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/ |
 | Earlier day (No. 1 France, archive plate) | https://www.reddit.com/r/DoodleAtlas/comments/1yg0s83/ |
-| Today's post (No. 3 Texas) | TBD: the scheduler posts it at 05:31 IST (00:01 UTC); add the URL after the check |
+| Today's post (No. 3 Texas, posted by the scheduler) | https://www.reddit.com/r/DoodleAtlas/comments/1ygc8cj/ |
 | Development subreddit | https://www.reddit.com/r/doodle_atlas_dev/ |
 | Public repository | https://github.com/saurabh4269/doodle-atlas |
 | Video | TBD |
@@ -130,7 +130,7 @@ devvit, reddit, react, typescript, hono, redis, vite, natural-earth, world-atlas
 
 ## Built during the submission period
 
-The submission period ran from 11 Nov 2026 12:00 PST to 8 Dec 2026 18:00 PST. The repository's first commit is `7da64d0` on 08 Dec 08:28 IST (8 Dec 2026), scaffolded from Reddit's Devvit React template. All of the game was written after that, in 45 commits up to `d5698a1` on 09 Dec 00:50 IST, and shipped as versions 0.0.1 to 0.0.21. The full history is in the repo. The milestones (IST):
+The submission period ran from 11 Nov 2026 12:00 PST to 8 Dec 2026 18:00 PST. The repository's first commit is `7da64d0` on 08 Dec 08:28 IST (8 Dec 2026), scaffolded from Reddit's Devvit React template. All of the game was written after that, in 52 commits up to `d4c3007` on 09 Dec 02:49 IST, and shipped as versions 0.0.1 to 0.0.21. The full history is in the repo. The milestones (IST):
 
 | When | Commit | What |
 |---|---|---|

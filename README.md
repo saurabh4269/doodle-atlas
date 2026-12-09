@@ -7,7 +7,8 @@ A daily Devvit game for Reddit's Game of the Day hackathon. Each day there is on
 - App: `doodle-atlas`
 - App listing: https://developers.reddit.com/apps/doodle-atlas
 - Subreddit (public demo): https://www.reddit.com/r/DoodleAtlas/
-- Demo post (#2 Italy, pinned): https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/
+- Demo post (#2 Italy, with the crowd map): https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/
+- Today's post (#3 Texas, pinned, posted automatically by the scheduler): https://www.reddit.com/r/DoodleAtlas/comments/1ygc8cj/
 - Earlier day (#1 France): https://www.reddit.com/r/DoodleAtlas/comments/1yg0s83/
 - Source code: https://github.com/saurabh4269/doodle-atlas
 - Development subreddit: https://www.reddit.com/r/doodle_atlas_dev/

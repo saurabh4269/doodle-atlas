@@ -6,7 +6,8 @@
 
 - App listing: https://developers.reddit.com/apps/doodle-atlas
 - Subreddit (public demo): https://www.reddit.com/r/DoodleAtlas/
-- Demo post (today, No. 2 Italy, pinned): https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/
+- Demo post (No. 2 Italy, with the crowd map): https://www.reddit.com/r/DoodleAtlas/comments/1yg0r5q/
+- Today's post (No. 3 Texas, pinned, posted by the scheduler at 05:31 IST): https://www.reddit.com/r/DoodleAtlas/comments/1ygc8cj/
 - Earlier day (No. 1 France): https://www.reddit.com/r/DoodleAtlas/comments/1yg0s83/
 - Development subreddit: https://www.reddit.com/r/doodle_atlas_dev/
 - Source code: https://github.com/saurabh4269/doodle-atlas
